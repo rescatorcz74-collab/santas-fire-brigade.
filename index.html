@@ -1,0 +1,3037 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1530" />
+  <title>Santa's Fire Brigade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: #050a18; color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      touch-action: none;
+    }
+    #game {
+      position: absolute;
+      image-rendering: pixelated; image-rendering: crisp-edges;
+      border: 3px solid #1d2b53; border-radius: 6px;
+      box-shadow: 0 0 30px rgba(80, 140, 255, 0.25);
+      background: #0b1530;
+    }
+    /* ---------- dotykové ovládání ---------- */
+    .pad { position: absolute; display: none; touch-action: none; }
+    body.touch .pad { display: block; }
+    .dpad { width: var(--dp); height: var(--dp); }
+    .dpad button {
+      position: absolute; width: 34%; height: 34%;
+      border: 3px solid #1a0f06; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffb35c, #e0731c 60%, #a84b0c);
+      box-shadow: 0 4px 0 #5a2a05, inset 0 2px 0 rgba(255,255,255,0.35);
+      color: #2b1503; font-size: calc(var(--dp) * 0.12); font-family: inherit;
+      display: flex; align-items: center; justify-content: center; padding: 0;
+    }
+    .dpad button.pressed, .abtn.pressed { transform: translateY(3px); box-shadow: 0 1px 0 #5a2a05; filter: brightness(1.15); }
+    .dpad [data-dir="up"] { left: 33%; top: 0; }
+    .dpad [data-dir="down"] { left: 33%; bottom: 0; }
+    .dpad [data-dir="left"] { left: 0; top: 33%; }
+    .dpad [data-dir="right"] { right: 0; top: 33%; }
+    .btns { width: var(--bw); height: var(--dp); }
+    .abtn {
+      position: absolute; border: 3px solid #0a1a33; border-radius: 50%;
+      color: #fff; font-family: inherit; padding: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    }
+    #btn-action {
+      width: 62%; height: calc(var(--bw) * 0.62); right: 0; bottom: 0;
+      background: radial-gradient(circle at 35% 30%, #8fd0ff, #2f86d6 60%, #1a4e8c);
+      box-shadow: 0 5px 0 #0d2a52, inset 0 2px 0 rgba(255,255,255,0.4);
+      font-size: calc(var(--bw) * 0.17);
+    }
+    #btn-nurse {
+      width: 40%; height: calc(var(--bw) * 0.4); left: 0; top: 0;
+      background: radial-gradient(circle at 35% 30%, #ffffff, #e8dfe6 60%, #b9a9b6);
+      box-shadow: 0 4px 0 #6a5566, inset 0 2px 0 rgba(255,255,255,0.6);
+      color: #c0182a; font-size: calc(var(--bw) * 0.1);
+    }
+    #btn-nurse small { font-size: calc(var(--bw) * 0.065); color: #6a1020; }
+    #btn-nurse.ready { animation: glow 1s infinite alternate; }
+    @keyframes glow { from { filter: none; } to { filter: drop-shadow(0 0 8px #ffd23f); } }
+    #btn-pause {
+      position: absolute; display: none; width: 44px; height: 44px; border-radius: 8px;
+      border: 2px solid #3a5a9a; background: #12204a; color: #fff; font-family: inherit; font-size: 14px;
+    }
+    #btn-pause { display: block; z-index: 5; cursor: pointer; }
+    #btn-pause:hover { background: #1c3270; }
+    /* ---------- obrazovky ---------- */
+    .screen {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: rgba(5, 10, 24, 0.78); z-index: 10; padding: 12px;
+    }
+    .screen.hidden { display: none; }
+    #scr-credits { background: rgba(4, 7, 15, 0.97); padding: 0; }
+    .cr-view { position: absolute; inset: 0; overflow: hidden; }
+    .cr-roll { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 16px; will-change: transform; }
+    .cr-big { font-size: clamp(14px, 3vw, 24px); color: #ffd23f; text-shadow: 3px 3px 0 #a3121b; line-height: 1.6; }
+    .cr-title { font-size: clamp(13px, 2.6vw, 21px); color: #ff8a6a; text-shadow: 3px 3px 0 #3a0a10; line-height: 1.6; }
+    .cr-sub { font-family: system-ui, sans-serif; font-size: 19px; color: #dbeafe; margin-top: 6px; }
+    .cr-small { font-family: system-ui, sans-serif; font-size: 14px; color: #9fb3d8; }
+    .cr-role { font-family: system-ui, sans-serif; margin-top: 30px; font-size: 17px; color: #8fd0ff; letter-spacing: 1px; }
+    .cr-name { font-size: clamp(11px, 2vw, 16px); color: #fff; margin-top: 8px; }
+    .cr-head { margin: 42px 0 12px; font-size: clamp(11px, 2vw, 15px); color: #ffd23f; letter-spacing: 2px; }
+    .cr-row { font-family: system-ui, sans-serif; display: flex; justify-content: space-between; gap: 24px; width: min(620px, 100%); font-size: 17px; line-height: 1.6; border-bottom: 1px dotted rgba(143, 208, 255, 0.25); }
+    .cr-row span:first-child { color: #a8dadc; text-align: left; }
+    .cr-row span:last-child { color: #fff; text-align: right; white-space: nowrap; }
+    .cr-list { font-family: system-ui, sans-serif; font-size: 17px; color: #dbeafe; line-height: 1.6; }
+    .cr-gap { height: 60px; }
+    .cr-score { font-size: clamp(12px, 2.4vw, 18px); color: #5fd36f; line-height: 1.8; }
+    #cr-skip { position: absolute; right: 12px; bottom: 12px; width: auto; max-width: none; margin: 0; padding: 10px 14px; }
+    .box {
+      background: #0f1c3f; border: 4px solid #3a5a9a; border-radius: 10px;
+      padding: 18px 20px; max-width: 640px; width: 100%; max-height: 100%; overflow-y: auto;
+      text-align: center; box-shadow: 0 0 40px rgba(0,0,0,0.6);
+    }
+    h1 { font-size: clamp(16px, 4vw, 28px); color: #ffd23f; text-shadow: 3px 3px 0 #a3121b; margin: 4px 0 8px; line-height: 1.4; }
+    h2 { font-size: clamp(13px, 3vw, 18px); color: #ffd23f; margin: 4px 0 12px; }
+    .sub { font-size: clamp(9px, 2vw, 12px); color: #8fd0ff; margin-bottom: 14px; line-height: 1.6; }
+    .btn {
+      display: block; width: 100%; max-width: 360px; margin: 9px auto; padding: 13px 10px;
+      font-family: inherit; font-size: clamp(11px, 2.4vw, 14px); color: #fff;
+      background: #1d3a7a; border: 3px solid #5f86d6; border-radius: 8px; cursor: pointer;
+    }
+    .btn.primary { background: #b3121c; border-color: #ff6b5f; }
+    .btn:focus-visible, .btn.focus { outline: 3px solid #ffd23f; outline-offset: 2px; }
+    .help { text-align: left; font-family: system-ui, sans-serif; font-size: 15px; line-height: 1.5; color: #dde7ff; }
+    .help li { margin-bottom: 6px; }
+    .help b { color: #ffd23f; }
+    table.rec { width: 100%; border-collapse: collapse; font-size: clamp(9px, 2vw, 12px); }
+    table.rec td { padding: 6px 4px; border-bottom: 1px solid #23366b; }
+    table.rec td:last-child { text-align: right; color: #ffd23f; }
+    #name-input {
+      font-family: inherit; font-size: 14px; padding: 10px; width: 100%; max-width: 300px;
+      background: #081230; color: #fff; border: 3px solid #5f86d6; border-radius: 6px; text-align: center;
+    }
+    .lang { display: inline-block; margin-top: 10px; color: #8fd0ff; font-size: 10px; text-decoration: none; }
+    #banner {
+      position: absolute; z-index: 5; pointer-events: none; text-align: center;
+      font-size: clamp(9px, 1.9vw, 14px); line-height: 1.6; color: #fff;
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000; transition: opacity 0.3s; opacity: 0;
+      padding: 6px 10px; background: rgba(5, 10, 24, 0.7); border-radius: 6px; border: 2px solid #3a5a9a;
+    }
+    #banner.show { opacity: 1; }
+    #banner.big { font-size: clamp(14px, 3.4vw, 26px); color: #ffd23f; }
+  </style>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0a1430" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Fire Brigade" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+</head>
+<body>
+  <canvas id="game" width="1536" height="1024"></canvas>
+  <div id="banner"></div>
+
+  <div class="pad dpad" id="pad-left">
+    <button type="button" data-dir="up">▲</button>
+    <button type="button" data-dir="left">◀</button>
+    <button type="button" data-dir="right">▶</button>
+    <button type="button" data-dir="down">▼</button>
+  </div>
+  <div class="pad btns" id="pad-right">
+    <button type="button" class="abtn" id="btn-action">💦</button>
+  </div>
+  <button type="button" id="btn-pause" title="Pauza / Pause (P)">II</button>
+
+  <div class="screen" id="scr-menu">
+    <div class="box">
+      <h1>🚒 SANTA'S<br>FIRE BRIGADE 🎅</h1>
+      <div class="sub" data-t="sub"></div>
+      <button type="button" class="btn primary" id="m-start" data-t="start"></button>
+      <button type="button" class="btn" id="m-help" data-t="help"></button>
+      <button type="button" class="btn" id="m-rec" data-t="records"></button>
+      <button type="button" class="btn" id="m-sound"></button>
+      <a class="lang" id="lang-link"></a>
+    </div>
+  </div>
+  <div class="screen hidden" id="scr-help">
+    <div class="box">
+      <h2 data-t="help"></h2>
+      <div class="help" id="help-text"></div>
+      <button type="button" class="btn" id="h-back" data-t="back"></button>
+    </div>
+  </div>
+  <div class="screen hidden" id="scr-rec">
+    <div class="box">
+      <h2 data-t="records"></h2>
+      <table class="rec" id="rec-table"></table>
+      <button type="button" class="btn" id="r-back" data-t="back"></button>
+    </div>
+  </div>
+  <div class="screen hidden" id="scr-pause">
+    <div class="box">
+      <h2 data-t="paused"></h2>
+      <button type="button" class="btn primary" id="p-resume" data-t="resume"></button>
+      <button type="button" class="btn" id="p-sound"></button>
+      <button type="button" class="btn" id="p-help" data-t="help"></button>
+      <button type="button" class="btn" id="p-menu" data-t="toMenu"></button>
+    </div>
+  </div>
+  <div class="screen hidden" id="scr-credits">
+    <div class="cr-view">
+      <div class="cr-roll" id="cr-roll">
+        <div class="cr-big" id="cr-congrats"></div>
+        <div class="cr-sub" id="cr-saved"></div>
+        <div class="cr-gap"></div>
+        <div class="cr-title">SANTA'S FIRE BRIGADE</div>
+        <div class="cr-sub">A Christmas tribute to Game &amp; Watch</div>
+        <div class="cr-small">© 2026 Jiri Smejc</div>
+
+        <div class="cr-role">Created, Directed &amp; Produced by</div>
+        <div class="cr-name">Jiri Smejc</div>
+        <div class="cr-role">Lead Programming &amp; Game Engine</div>
+        <div class="cr-name">Claude <span class="cr-small">(Anthropic)</span></div>
+
+        <div class="cr-head">— GAME DESIGN —</div>
+        <div class="cr-row"><span>Fire Brigade Concept</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Reindeer Pump &amp; Lichen</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Elves with Matches &amp; Hose Sabotage</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Phone Booth &amp; Ambulance Nurse</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Sprinklers &amp; Water Tank</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Archers with Fire Arrows</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Flowers for the Nurse</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Firefighter &amp; Zookeeper</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Gift Economy &amp; Balancing</span><span>Jiri Smejc &amp; Claude</span></div>
+
+        <div class="cr-head">— GRAPHICS —</div>
+        <div class="cr-row"><span>Pixel Art &amp; Animation</span><span>Claude</span></div>
+        <div class="cr-row"><span>Art Direction</span><span>Jiri Smejc</span></div>
+
+        <div class="cr-head">— SOUND &amp; MUSIC —</div>
+        <div class="cr-row"><span>8-bit Synthesizer &amp; Sound Effects</span><span>Claude</span></div>
+        <div class="cr-row"><span>“The Holiday Express” <span class="cr-small">(levels 1, 4, 7…)</span></span><span>Gemini</span></div>
+        <div class="cr-row"><span>“First Frost at the Station” <span class="cr-small">(levels 2, 5, 8…)</span></span><span>Gemini</span></div>
+        <div class="cr-row"><span>“Bubblegum Brigade” 8-bit <span class="cr-small">(levels 3, 6, 9…)</span></span><span>Claude</span></div>
+        <div class="cr-row"><span>“Victory Lap” <span class="cr-small">(finale &amp; credits)</span></span><span>Gemini</span></div>
+        <div class="cr-row"><span>Music Selection</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Champagne-Cork Hose Pop</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>“CHRRR” Reindeer Snore</span><span>Jiri Smejc</span></div>
+
+        <div class="cr-head">— QUALITY ASSURANCE —</div>
+        <div class="cr-row"><span>Lead Beta Tester</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Gameplay Balancing</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>First to Reach Level 20</span><span>Jiri Smejc</span></div>
+        <div class="cr-row"><span>Tireless Test Bot</span><span>Claude</span></div>
+
+        <div class="cr-head">— INSPIRED BY —</div>
+        <div class="cr-list">GAME &amp; WATCH · MICKEY &amp; DONALD<br><span class="cr-small">© 1982 Nintendo</span></div>
+
+        <div class="cr-gap"></div>
+        <div class="cr-list cr-small">No elves were permanently harmed in the making of this game.<br>The reindeer slept only a little on duty.<br>All flowers were given with love.</div>
+
+        <div class="cr-gap"></div>
+        <div class="cr-score" id="cr-score"></div>
+        <div class="cr-gap"></div>
+        <div class="cr-big">THANK YOU FOR PLAYING!</div>
+        <div class="cr-sub">Merry Christmas &amp; Happy New Year</div>
+        <div class="cr-sub">Veselé Vánoce a šťastný nový rok!</div>
+        <div class="cr-gap"></div>
+        <div class="cr-title">🎄 THE END 🎄</div>
+        <div class="cr-small">Christmas 2026</div>
+        <div class="cr-gap"></div>
+      </div>
+    </div>
+    <button type="button" class="btn" id="cr-skip"></button>
+  </div>
+  <div class="screen hidden" id="scr-over">
+    <div class="box">
+      <h2 data-t="over"></h2>
+      <div class="sub" id="over-text"></div>
+      <div id="over-name" class="hidden">
+        <div class="sub" data-t="newRecord"></div>
+        <input id="name-input" maxlength="12" autocomplete="off" />
+        <button type="button" class="btn primary" id="o-save" data-t="save"></button>
+      </div>
+      <button type="button" class="btn primary" id="o-again" data-t="again"></button>
+      <button type="button" class="btn" id="o-menu" data-t="toMenu"></button>
+    </div>
+  </div>
+
+  <script>
+  'use strict';
+  // =====================================================================
+  //  SANTA'S FIRE BRIGADE – 8bitová vánoční hasičská hra
+  //  nápad a testování: George Rescator (Jiri Smejc), program: Claude
+  // =====================================================================
+  const LANG = 'cs' === 'en' ? 'en' : 'cs';
+  const VERSION = '1.0';
+  const TXT = {
+    cs: {
+      sub: 'Santova hasičská brigáda<br>Uhas vánoční nemocnici!',
+      start: '▶ HRÁT', help: '❓ Jak hrát', records: '🏆 Rekordy', back: '✔ Zpět',
+      paused: 'PAUZA', resume: '▶ Pokračovat', toMenu: '☰ Hlavní menu', again: '↻ Hrát znovu',
+      over: 'KONEC HRY', save: 'Uložit', newRecord: 'Nový rekord! Zadej jméno:',
+      soundOn: '🔊 Zvuk: zapnutý', soundOff: '🔇 Zvuk: vypnutý',
+      langLink: '🇬🇧 English version', langHref: 'en/',
+      noRec: 'Zatím žádné rekordy.', lvShort: 'L',
+      levelStart: (n, m) => `LEVEL ${n}<br><small>Skřítci mají ${m} sirek. Hasit!</small>`,
+      clear: (n, b) => `LEVEL ${n} HOTOVÝ!<br><small>Bonus +${b}</small>`,
+      hoseOff: '⚠ Skřítek odpojil hadici!<br>Zapoj ji u hydrantu vlevo dole.',
+      hoseOn: '💧 Hadice je zase zapojená! +5 🎁',
+      tired: '🦌 Sob je unavený!<br>Vezmi lišejník z krmelce a dones mu ho.',
+      fed: '🦌 Sob se najedl a pumpuje naplno!',
+      picked: '🌿 Lišejník v ruce – nes ho sobovi.',
+      cannonReady: '🎁 10 dárků – sněhové dělo je nabité!<br>Dojdi k němu dolů a vystřel.',
+      cannonNeed: 'Dělo potřebuje 15 🎁',
+      cannonBonus: n => `❄ Zasypáno skřítků: ${n} &nbsp;+${n} 🎁`,
+      spkLocked: '💦 Sprinklery budou k dispozici od 4. levelu.',
+      spkLow: '💦 Nádrž sprinklerů musí být aspoň z poloviny plná.',
+      spkNeed: 'Sprinklery stojí 20 🎁',
+      spkOn: '💦 Sprinklery spuštěny! Uhasí polovinu požárů – od nejvyššího patra.', spkNothing: '💦 Nic nehoří – sprinklery si nech na horší chvíli.',
+      spkEmpty: '💦 Nádrž sprinklerů je prázdná.',
+      spkDone: '💦 Sprinklery dohasily – polovina požárů je pryč.',
+      spkReady: '💦 Nádrž sprinklerů je z poloviny plná.<br>Pultík je v 6. patře vpravo (20 🎁).',
+      spkBusy: '💦 Sprinklery už běží.', archIntro: '🏹 Pozor, lučištníci! Střílejí zápalné šípy<br>do oken vysoko v nemocnici.', lockedWord: 'OD L4',
+      snore: 'CHRRR', asleep: '😴 Sob usnul! Voda skoro neteče.<br>Rychle mu dones lišejník!',
+      patients: 'PACIENTI', nurseWord: 'SESTRA', dialWord: 'TEL 155', onWay: 'SANITKA',
+      nurseBooth: '☎ Sestru zavoláš z <b>telefonní budky</b><br>ve 4. patře vpravo (mezerník / 💦).',
+      nurseBusy: 'Sestra už je tady nebo na cestě.',
+      ambArrive: '🚑 Sanitka veze sestru!',
+      lichenEmpty: '🌿 Krmelec je prázdný!<br>Kup 3 lišejníky za 15 🎁 (mezerník / 💦).',
+      lichenNeed: 'Lišejník stojí 15 🎁',
+      lichenBought: '🌿 Krmelec je zase plný.',
+      nurseReady: '✚ 50 dárků – můžeš zavolat sestru!<br>☎ Telefonní budka je ve 4. patře vpravo.',
+      nurseNeed: 'Sestra stojí 50 🎁',
+      nurseOn: '✚ Sestra pečuje o pacienty.',
+      finNeon: 'DĚKUJEME SANTO', finCaption: '🎄 Santa zachránil všechny pacienty! 🎄', winTitle: 'VÍTĚZSTVÍ!',
+      win: s => `Santa zachránil všechny pacienty!<br>Všech 20 levelů zvládnuto.<br><br>Skóre: ${s}`,
+      crCongrats: 'GRATULUJEME!', crSaved: 'Santa zachránil všechny pacienty.', crScore: s => `Tvoje skóre: ${s}`, crSkip: 'Přeskočit ▶',
+      zooWord: 'ZOO', zkCalled: '🦌 Ošetřovatel ze ZOO je na cestě!<br>Do konce levelu se postará o soba.', zkBusy: '🦌 Ošetřovatel už tu je.',
+      zkNeed: 'Ošetřovatel stojí 20 🎁', zkBought: '🦌 Ošetřovatel dokoupil lišejník (−15 🎁).', zkBroke: '🦌 Ošetřovatel nemá za co koupit lišejník – chybí 15 🎁!',
+      zkTip: '🦌 ZOO ohlašovna: za 20 🎁 přijde ošetřovatel a do konce levelu krmí soba (mezerník / 💦).',
+      fbWord: 'HASIČI', fmCalled: '🚒 Hasič je na cestě! Postará se o hadici u hydrantu.', fmBusy: '🚒 Hasič už je tady.',
+      fmNeed: 'Hasič stojí 20 🎁', fmFixed: '🚒 Hasič zapojil hadici.', fmLeave: '🚒 Hasičova směna končí.',
+      fbTip: '🚒 Budka hasičů: za 20 🎁 přijde hasič a 60 s hlídá hadici u hydrantu (mezerník / 💦).',
+      flowerTip: '💐 Stánek s květinami: kytice pro sestru za 10 🎁 (mezerník / 💦).',
+      flowerBought: '💐 Kytice koupena! Počkej s ní u vchodu,<br>až sestra vystoupí ze sanitky.',
+      flowerHave: '💐 Kytici už neseš.', flowerNeed: 'Kytice stojí 10 🎁',
+      flowerThanks: '💐 Sestra má radost! Bude pracovat na 150 %.',
+      nurseOff: 'Sestra odchází.',
+      fireHigh: '🔥 Oheň je u pacientů!',
+      evac: (s, l) => `Nemocnici museli evakuovat!<br><br>Skóre: ${s}<br>Level: ${l}`,
+      helpHtml: `<ul>
+        <li><b>Santa</b> jezdí na plošině po fasádě (<b>šipky</b>) a stříká vodu do okna, u kterého stojí – drž <b>mezerník</b> / 💦.</li>
+        <li>Oheň roste ve <b>3 velikostech</b> a pak přeskočí o patro výš. Velký oheň potřebuje víc vody.</li>
+        <li>Pacienti leží od <b>3. patra</b> výš. Oheň ve 3.–6. patře jim pomalu ubírá zdraví ❤, ale jen do <b>25 %</b>. Na nulu – konec hry – je dostane až oheň v <b>7. nebo 8. patře</b>.</li>
+        <li>Za uhašený oheň dostaneš <b>1–3 dárky 🎁</b> – čím výš, tím víc (1.–3. patro 1, 4.–6. patro 2, 7.–8. patro 3), za zapojení vypadlé hadice <b>+5 🎁</b> a za každého skřítka zasypaného dělem <b>+1 🎁</b>.</li>
+        <li><b>Sprinklery</b> (od 4. levelu, 20 🎁): v 6. patře vpravo je pultík s pákou a nad ním nádrž. Plní se pomalu (plná za 2 minuty) a spustit jde od <b>50 %</b>. Každé spuštění spotřebuje polovinu nádrže a uhasí <b>polovinu všech požárů</b>, které v tu chvíli hoří – vždy ty nejvýš. Dokud běží, pacientům <b>neubývá zdraví</b> (uzdraví je jen sestra).</li>
+        <li><b>15 🎁:</b> dojdi dolů ke <b>sněhovému dělu</b> a vystřel (mezerník / 💦) – zasype všechny skřítky.</li>
+        <li><b>50 🎁:</b> vyjeď do 4. patra, jdi doprava do <b>telefonní budky</b> a zavolej <b>sestru</b> (mezerník / 💦). Přijede sanitkou, vejde do nemocnice, vrátí pacientům zdraví a 40 s je chrání. Dárky se přenášejí do dalších levelů – šetřit se vyplatí.</li>
+        <li>Skřítci lezou z <b>kanálu</b> u paty nemocnice a občas <b>odpojí hadici</b> u hydrantu úplně vlevo (uslyšíš „špunt“ a uvidíš gejzír). Dojdi tam a Santa ji zapojí.</li>
+        <li><b>Ošetřovatel 🦌 (20 🎁):</b> ve 2. patře vlevo je zelená budka <b>ZOO</b>. Santa do ní vejde z plošiny (šipkou doleva) a zavolá ošetřovatele. Ten až do konce levelu krmí soba, takže pumpuje naplno. Když v krmelci dojde lišejník, sám ho dokoupí za 15 🎁 – pokud ti dárky ještě zbývají.</li>
+        <li><b>Hasič 🚒 (20 🎁):</b> ve 2. patře vpravo, pod telefonní budkou, je žlutá budka <b>HASIČI</b>. Santa do ní vejde z plošiny a zavolá hasiče. Ten přiběhne k hydrantu a <b>60 s</b> sám zapojuje hadici, kterou skřítci odpojí.</li>
+        <li><b>Květiny 💐 (10 🎁):</b> u stánku vlevo u paty nemocnice kup kytici a čekej s ní u <b>vchodu</b>, až sestra vystoupí ze sanitky. Za kytici bude pracovat na <b>150 %</b> – léčí rychleji a zůstane déle (60 s místo 40 s). Když u vchodu nebudeš, vejde dovnitř bez zdržování.</li>
+        <li><b>Sob</b> u pumpy se časem unaví: nejdřív zavře oči, pak mu klesne hlava a nakonec usne – voda teče slaběji a slaběji a hasí se pomaleji. Vezmi <b>lišejník</b> z krmelce za ním a dones mu ho. V krmelci jsou jen <b>3 lišejníky</b> – když dojdou, kup u krmelce nové za <b>15 🎁</b> (mezerník / 💦).</li>
+        <li>Od 5. levelu chodí i <b>lučištníci</b> ve fialových kápích. Jsou pomalejší, ale zastaví se před nemocnicí a vystřelí <b>zápalný šíp</b> do kteréhokoli okna od 3. patra výš. Zasype je i dělo.</li>
+        <li>Zdraví pacientů se mezi levely <b>neobnovuje</b> – vrátit ho na 100 % umí jen sestra.</li>
+        <li>Hra má <b>20 levelů</b>. Kdo dohraje 20. level, zachránil všechny pacienty.</li>
+        <li>Level skončí, když skřítkům dojdou <b>sirky</b> a šípy a nic nehoří.</li>
+        <li>Klávesy: šipky/WASD pohyb · mezerník akce · P pauza · M zvuk.</li></ul>`
+    },
+    en: {
+      sub: 'Put out the fire<br>at the Christmas hospital!',
+      start: '▶ PLAY', help: '❓ How to play', records: '🏆 High scores', back: '✔ Back',
+      paused: 'PAUSED', resume: '▶ Resume', toMenu: '☰ Main menu', again: '↻ Play again',
+      over: 'GAME OVER', save: 'Save', newRecord: 'New high score! Enter your name:',
+      soundOn: '🔊 Sound: on', soundOff: '🔇 Sound: off',
+      langLink: '🇨🇿 Česká verze', langHref: '../',
+      noRec: 'No high scores yet.', lvShort: 'L',
+      levelStart: (n, m) => `LEVEL ${n}<br><small>The elves have ${m} matches. Go!</small>`,
+      clear: (n, b) => `LEVEL ${n} CLEARED!<br><small>Bonus +${b}</small>`,
+      hoseOff: '⚠ An elf unplugged the hose!<br>Reconnect it at the hydrant, bottom left.',
+      hoseOn: '💧 The hose is connected again! +5 🎁',
+      tired: '🦌 The reindeer is tired!<br>Grab lichen from the feeder and bring it to him.',
+      fed: '🦌 The reindeer ate and is pumping hard!',
+      picked: '🌿 Got the lichen – take it to the reindeer.',
+      cannonReady: '🎁 10 gifts – the snow cannon is loaded!<br>Go down to it and fire.',
+      cannonNeed: 'The cannon needs 15 🎁',
+      cannonBonus: n => `❄ Elves buried: ${n} &nbsp;+${n} 🎁`,
+      spkLocked: '💦 Sprinklers become available from level 4.',
+      spkLow: '💦 The sprinkler tank must be at least half full.',
+      spkNeed: 'Sprinklers cost 20 🎁',
+      spkOn: '💦 Sprinklers on! They will put out half of the fires – top floor first.', spkNothing: '💦 Nothing is burning – save the sprinklers for later.',
+      spkEmpty: '💦 The sprinkler tank is empty.',
+      spkDone: '💦 Sprinklers done – half of the fires are out.',
+      spkReady: '💦 The sprinkler tank is half full.<br>The control desk is on the 6th floor, right side (20 🎁).',
+      spkBusy: '💦 The sprinklers are already running.', archIntro: '🏹 Look out, archers! They shoot fire arrows<br>into windows high up in the hospital.', lockedWord: 'L4+',
+      snore: 'ZZZZZ', asleep: '😴 The reindeer fell asleep! Hardly any water.<br>Bring him lichen, quick!',
+      patients: 'PATIENTS', nurseWord: 'NURSE', dialWord: 'TEL 155', onWay: 'AMBULANCE',
+      nurseBooth: '☎ Call the nurse from the <b>phone booth</b><br>on the 4th floor, right side (space / 💦).',
+      nurseBusy: 'The nurse is already here or on her way.',
+      ambArrive: '🚑 The ambulance is bringing the nurse!',
+      lichenEmpty: '🌿 The feeder is empty!<br>Buy 3 lichens for 15 🎁 (space / 💦).',
+      lichenNeed: 'Lichen costs 15 🎁',
+      lichenBought: '🌿 The feeder is full again.',
+      nurseReady: '✚ 50 gifts – you can call the nurse!<br>☎ The phone booth is on the 4th floor, right side.',
+      nurseNeed: 'The nurse costs 50 🎁',
+      nurseOn: '✚ The nurse is caring for the patients.',
+      finNeon: 'THANK YOU SANTA', finCaption: '🎄 Santa saved all the patients! 🎄', winTitle: 'VICTORY!',
+      win: s => `Santa saved all the patients!<br>All 20 levels completed.<br><br>Score: ${s}`,
+      crCongrats: 'CONGRATULATIONS!', crSaved: 'Santa saved all the patients.', crScore: s => `Your score: ${s}`, crSkip: 'Skip ▶',
+      zooWord: 'ZOO', zkCalled: '🦌 A zookeeper is on the way!<br>He will look after the reindeer until the end of the level.', zkBusy: '🦌 The zookeeper is already here.',
+      zkNeed: 'A zookeeper costs 20 🎁', zkBought: '🦌 The zookeeper bought more lichen (−15 🎁).', zkBroke: '🦌 The zookeeper can\'t buy lichen – 15 🎁 missing!',
+      zkTip: '🦌 ZOO booth: for 20 🎁 a zookeeper comes and feeds the reindeer until the end of the level (space / 💦).',
+      fbWord: 'FIRE', fmCalled: '🚒 A firefighter is on the way! He will look after the hydrant hose.', fmBusy: '🚒 The firefighter is already here.',
+      fmNeed: 'A firefighter costs 20 🎁', fmFixed: '🚒 The firefighter reconnected the hose.', fmLeave: '🚒 The firefighter\'s shift is over.',
+      fbTip: '🚒 Fire booth: for 20 🎁 a firefighter comes and guards the hydrant hose for 60 s (space / 💦).',
+      flowerTip: '💐 Flower stand: a bouquet for the nurse for 10 🎁 (space / 💦).',
+      flowerBought: '💐 Bouquet bought! Wait with it by the entrance<br>until the nurse gets out of the ambulance.',
+      flowerHave: '💐 You are already carrying a bouquet.', flowerNeed: 'A bouquet costs 10 🎁',
+      flowerThanks: '💐 The nurse is delighted! She will work at 150 %.',
+      nurseOff: 'The nurse is leaving.',
+      fireHigh: '🔥 The fire has reached the patients!',
+      evac: (s, l) => `The hospital had to be evacuated!<br><br>Score: ${s}<br>Level: ${l}`,
+      helpHtml: `<ul>
+        <li><b>Santa</b> rides a platform up and down the building (<b>arrows</b>) and sprays water into the window in front of him – hold <b>space</b> / 💦.</li>
+        <li>Fire grows in <b>3 sizes</b>, then jumps to the floor above. Big fires need more water.</li>
+        <li>Patients lie on the <b>3rd floor</b> and above. Fire on floors 3–6 slowly lowers their health ❤, but only down to <b>25 %</b>. Only fire on the <b>7th or 8th floor</b> can bring it to zero – game over.</li>
+        <li>Each fire you put out earns <b>1–3 gifts 🎁</b> – the higher, the more (floors 1–3: 1, 4–6: 2, 7–8: 3), reconnecting an unplugged hose earns <b>+5 🎁</b> and every elf buried by the cannon <b>+1 🎁</b>.</li>
+        <li><b>Sprinklers</b> (from level 4, 20 🎁): a control desk with a lever on the 6th floor, right side, with a tank above it. It fills slowly (full in 2 minutes) and can be started from <b>50 %</b>. Each run uses half of the tank and puts out <b>half of all the fires</b> burning at that moment – always the highest ones. While they run the patients <b>lose no health</b> (only the nurse can heal them).</li>
+        <li><b>15 🎁:</b> go down to the <b>snow cannon</b> and fire (space / 💦) – it buries every elf.</li>
+        <li><b>50 🎁:</b> ride up to the 4th floor, step right into the <b>phone booth</b> and call the <b>nurse</b> (space / 💦). She arrives by ambulance, walks into the hospital, restores the patients' health and protects them for 40 s. Gifts carry over between levels – saving up pays off.</li>
+        <li>Elves climb out of the <b>sewer</b> by the hospital and sometimes <b>unplug the hose</b> at the hydrant on the far left (listen for the pop and look for the geyser). Go there and Santa reconnects it.</li>
+        <li><b>Zookeeper 🦌 (20 🎁):</b> on the 2nd floor, left side, there is a green <b>ZOO</b> booth. Step in from the platform (arrow left) and call the zookeeper. Until the end of the level he feeds the reindeer, so it pumps at full power. When the feeder runs out of lichen he buys more for 15 🎁 – as long as you still have gifts.</li>
+        <li><b>Firefighter 🚒 (20 🎁):</b> on the 2nd floor, right side, below the phone booth, there is a yellow <b>FIRE</b> booth. Step in from the platform and call a firefighter. He runs to the hydrant and for <b>60 s</b> reconnects the hose whenever the elves unplug it.</li>
+        <li><b>Flowers 💐 (10 🎁):</b> buy a bouquet at the stand at the foot of the hospital on the left and wait with it by the <b>entrance</b> until the nurse gets out of the ambulance. With flowers she works at <b>150 %</b> – heals faster and stays longer (60 s instead of 40 s). If you are not there, she goes straight in.</li>
+        <li>The <b>reindeer</b> at the pump gets tired: first he closes his eyes, then his head droops and finally he falls asleep – the water gets weaker and weaker and fires go out more slowly. Take <b>lichen</b> from the feeder behind him and bring it to him. The feeder holds only <b>3 lichens</b> – when they run out, buy more at the feeder for <b>15 🎁</b> (space / 💦).</li>
+        <li>From level 5, <b>archers</b> in purple hoods join in. They are slower, but they stop in front of the hospital and shoot a <b>fire arrow</b> into any window from the 3rd floor up. The cannon buries them too.</li>
+        <li>The patients' health is <b>not restored</b> between levels – only the nurse can bring it back to 100 %.</li>
+        <li>The game has <b>20 levels</b>. Finish level 20 and you have saved all the patients.</li>
+        <li>A level ends when the elves run out of <b>matches</b> and arrows and nothing is burning.</li>
+        <li>Keys: arrows/WASD move · space action · P pause · M sound.</li></ul>`
+    }
+  }[LANG];
+
+  // =====================================================================
+  //  ZVUK (WebAudio) + hudba z MP3
+  // =====================================================================
+  const AU = { ctx: null, master: null, on: true, spray: null, music: null };
+  try { AU.on = localStorage.getItem('santaFire.sound') !== '0'; } catch (e) {}
+  // ---------- hudba z MP3 (vložená v souboru jako base64) ----------
+  const MUSIC_B64 = /*MUSIC*/null;
+  const MUSIC_SRC = {"hol": "music/holiday.mp3", "frost": "music/frost.mp3", "vic": "music/victory.mp3"};     // ve verzi pro GitHub: samostatné soubory ve složce music/
+  const MUSIC_VOL = 0.6;
+  const LEVEL_TRACKS = ['hol', 'frost', 'chip'];   // level 1, 2, 3, pak znovu dokola
+  const MX = { gain: null, tr: {}, cur: null, ok: false };
+  function mxInit() {
+    const SRC = MUSIC_SRC || MUSIC_B64;
+    if (MX.gain || !AU.ctx || !SRC) return;
+    try {
+      MX.gain = AU.ctx.createGain(); MX.gain.gain.value = MUSIC_VOL; MX.gain.connect(AU.master);
+      for (const k in SRC) {
+        let url = SRC[k];
+        if (!MUSIC_SRC) {
+          const bin = atob(SRC[k]), u = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+          url = URL.createObjectURL(new Blob([u], { type: 'audio/mpeg' }));
+        }
+        const el = new Audio(url);
+        el.loop = true; el.preload = 'auto';
+        const gn = AU.ctx.createGain(); gn.gain.value = 0;
+        AU.ctx.createMediaElementSource(el).connect(gn); gn.connect(MX.gain);
+        const rec = { el, gn, want: false };
+        MX.tr[k] = rec;
+        // odemknutí přehrávání (iPhone/iPad) – musí proběhnout při dotyku/kliknutí
+        el.muted = true;
+        const pr = el.play();
+        const done = () => { el.muted = false; if (!rec.want) { el.pause(); el.currentTime = 0; } };
+        if (pr && pr.then) pr.then(done, done); else done();
+      }
+      MX.ok = true;
+    } catch (e) { MX.ok = false; }
+  }
+  function mxStop(rec) {
+    if (!rec) return;
+    rec.want = false;
+    const t = AU.ctx.currentTime;
+    rec.gn.gain.cancelScheduledValues(t); rec.gn.gain.setValueAtTime(rec.gn.gain.value, t); rec.gn.gain.linearRampToValueAtTime(0, t + 0.8);
+    setTimeout(() => { if (!rec.want) rec.el.pause(); }, 900);
+  }
+  // k = 'hol' | 'frost' | 'vic' | 'chip' (8bitová melodie) | null (ticho)
+  function mxPlay(k) {
+    if (k !== 'chip' && k !== null && !MX.ok) k = 'chip';
+    if (MX.cur === k) return;
+    if (MX.cur && MX.cur !== 'chip') mxStop(MX.tr[MX.cur]);
+    mus.on = k === 'chip';
+    MX.cur = k;
+    if (!k || k === 'chip') return;
+    const rec = MX.tr[k];
+    rec.want = true; rec.el.muted = false;
+    try { rec.el.currentTime = 0; } catch (e) {}
+    const t = AU.ctx.currentTime;
+    rec.gn.gain.cancelScheduledValues(t); rec.gn.gain.setValueAtTime(0, t); rec.gn.gain.linearRampToValueAtTime(1, t + 0.6);
+    const pr = rec.el.play(); if (pr && pr.catch) pr.catch(() => {});
+  }
+  function mxHold(hold) {
+    const rec = MX.cur && MX.cur !== 'chip' ? MX.tr[MX.cur] : null;
+    if (!rec) return;
+    if (hold) rec.el.pause(); else { const pr = rec.el.play(); if (pr && pr.catch) pr.catch(() => {}); }
+  }
+  function auInit() {
+    if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); mxInit(); return; }
+    try {
+      AU.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      AU.master = AU.ctx.createGain();
+      AU.master.gain.value = AU.on ? 0.55 : 0;
+      AU.master.connect(AU.ctx.destination);
+      mxInit();
+    } catch (e) { AU.ctx = null; }
+  }
+  function tone(f, d, type, vol, when, slide) {
+    if (!AU.ctx) return;
+    const t = AU.ctx.currentTime + (when || 0);
+    const o = AU.ctx.createOscillator(), g = AU.ctx.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, slide), t + d);
+    g.gain.setValueAtTime(vol || 0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + d);
+    o.connect(g); g.connect(AU.master);
+    o.start(t); o.stop(t + d + 0.02);
+  }
+  let noiseBuf = null;
+  function getNoise() {
+    if (noiseBuf) return noiseBuf;
+    noiseBuf = AU.ctx.createBuffer(1, AU.ctx.sampleRate, AU.ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return noiseBuf;
+  }
+  function noise(d, vol, when, freq) {
+    if (!AU.ctx) return;
+    const t = AU.ctx.currentTime + (when || 0);
+    const s = AU.ctx.createBufferSource(); s.buffer = getNoise();
+    const g = AU.ctx.createGain();
+    g.gain.setValueAtTime(vol || 0.05, t);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + d);
+    let last = s;
+    if (freq) { const f = AU.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8; s.connect(f); last = f; }
+    last.connect(g); g.connect(AU.master);
+    s.start(t); s.stop(t + d + 0.02);
+  }
+  function sprayHiss(on, power) {
+    if (!AU.ctx) return;
+    if (!AU.spray) {
+      const s = AU.ctx.createBufferSource(); s.buffer = getNoise(); s.loop = true;
+      const f = AU.ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500;
+      const g = AU.ctx.createGain(); g.gain.value = 0;
+      s.connect(f); f.connect(g); g.connect(AU.master); s.start();
+      AU.spray = g;
+    }
+    AU.spray.gain.setTargetAtTime(on ? 0.035 + 0.045 * power : 0, AU.ctx.currentTime, 0.04);
+  }
+  function beep(f, d, vol, when, type) {
+    if (!AU.ctx) return;
+    const t = AU.ctx.currentTime + (when || 0);
+    const o = AU.ctx.createOscillator(), gg = AU.ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+    gg.gain.setValueAtTime(0.0001, t); gg.gain.linearRampToValueAtTime(vol, t + 0.01);
+    gg.gain.setValueAtTime(vol, t + d - 0.02); gg.gain.linearRampToValueAtTime(0.0001, t + d);
+    o.connect(gg); gg.connect(AU.master); o.start(t); o.stop(t + d + 0.02);
+  }
+  const SFX = {
+    dial() {
+      // otočný číselník: vrrr – a tik tik tik (155), pak vyzvánění
+      let tt = 0;
+      for (const n of [1, 5, 5]) {
+        const wind = 0.18 + n * 0.035, k = 5 + n * 2;
+        for (let i = 0; i < k; i++) noise(0.012, 0.05, tt + i * wind / k, 3500);
+        tt += wind + 0.08;
+        for (let i = 0; i < n; i++) { noise(0.02, 0.24, tt + i * 0.075, 1600); tone(1300, 0.015, 'square', 0.05, tt + i * 0.075); }
+        tt += n * 0.075 + 0.22;
+      }
+      beep(425, 0.8, 0.07, tt + 0.1);
+      noise(0.04, 0.15, tt + 1.05, 1200);
+    },
+    siren() { for (let i = 0; i < 3; i++) { beep(960, 0.33, 0.03, i * 0.7, 'triangle'); beep(760, 0.33, 0.03, i * 0.7 + 0.35, 'triangle'); } },
+    vanDoor() { noise(0.08, 0.1, 0, 500); tone(140, 0.12, 'square', 0.05); },
+    chime() { tone(1046, 0.3, 'triangle', 0.05); tone(784, 0.45, 'triangle', 0.05, 0.28); },
+    lever() { noise(0.06, 0.2, 0, 900); tone(160, 0.12, 'square', 0.06); tone(110, 0.15, 'square', 0.05, 0.08); },
+    spkOn() { noise(1.6, 0.09, 0, 5000); noise(1.2, 0.05, 0.3, 2500); },
+    spkOff() { tone(420, 0.1, 'triangle', 0.05); tone(300, 0.15, 'triangle', 0.05, 0.1); },
+    draw() { tone(180, 0.5, 'triangle', 0.03, 0, 260); },
+    twang() { tone(320, 0.18, 'triangle', 0.07, 0, 140); noise(0.25, 0.05, 0.02, 1800); },
+    thunk() { noise(0.05, 0.12, 0, 700); tone(110, 0.08, 'square', 0.05); },
+    aww() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.18, 'triangle', 0.045, i * 0.07)); },
+    whistle() { tone(1800, 0.18, 'sine', 0.05, 0, 2400); tone(1800, 0.3, 'sine', 0.05, 0.22, 1300); },
+    bell() { for (let i = 0; i < 10; i++) tone(i % 2 ? 1320 : 1180, 0.06, 'square', 0.04, i * 0.065); },
+    kaching() { tone(1568, 0.06, 'square', 0.05); tone(2093, 0.3, 'square', 0.05, 0.07); noise(0.15, 0.05, 0, 4000); },
+    step() { tone(220, 0.03, 'square', 0.025); },
+    lift() { tone(330, 0.05, 'triangle', 0.03, 0, 300); },
+    out(big) { noise(0.35, 0.06, 0, 1200); tone(big ? 660 : 880, 0.08, 'square', 0.05, 0.05); tone(big ? 990 : 1320, 0.1, 'square', 0.05, 0.13); },
+    grow() { noise(0.12, 0.03, 0, 600); },
+    spread() { noise(0.35, 0.07, 0, 300); tone(160, 0.3, 'sawtooth', 0.03, 0, 80); },
+    light() { noise(0.08, 0.05, 0, 3000); tone(900, 0.06, 'square', 0.025, 0.05, 1400); },
+    unplug() {
+      // „bouchnutí zátky od sektu“ a syčení vody
+      noise(0.03, 0.25, 0, 2500); tone(420, 0.05, 'sine', 0.22, 0, 1400); tone(1400, 0.1, 'sine', 0.1, 0.05, 500);
+      if (AU.ctx) { const t0 = AU.ctx.currentTime + 0.08, s = AU.ctx.createBufferSource(); s.buffer = getNoise(); const f = AU.ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 4000; const gg = AU.ctx.createGain(); gg.gain.setValueAtTime(0.06, t0); gg.gain.exponentialRampToValueAtTime(0.0005, t0 + 1.2); s.connect(f); f.connect(gg); gg.connect(AU.master); s.start(t0); s.stop(t0 + 1.25); }
+      for (let i = 0; i < 3; i++) { tone(1200, 0.12, 'square', 0.045, 0.5 + i * 0.3); tone(900, 0.12, 'square', 0.045, 0.65 + i * 0.3); }
+    },
+    fix() { tone(400, 0.06, 'square', 0.06); tone(600, 0.06, 'square', 0.06, 0.1); tone(800, 0.1, 'square', 0.06, 0.2); },
+    pick() { tone(700, 0.05, 'triangle', 0.06); tone(1000, 0.07, 'triangle', 0.06, 0.06); },
+    munch() { for (let i = 0; i < 4; i++) noise(0.05, 0.05, i * 0.12, 900); tone(523, 0.1, 'square', 0.05, 0.5); tone(784, 0.15, 'square', 0.05, 0.6); },
+    tired() { tone(300, 0.4, 'triangle', 0.05, 0, 150); },
+    snore() { for (let i = 0; i < 9; i++) noise(0.06, 0.07 * (1 - i / 12), i * 0.07, 170); tone(90, 0.6, 'sawtooth', 0.03, 0, 70); },
+    boom() { noise(0.6, 0.18, 0, 200); tone(90, 0.5, 'square', 0.1, 0, 40); },
+    burst() { noise(0.7, 0.1, 0, 1800); },
+    gift() { tone(1568, 0.06, 'square', 0.04); tone(2093, 0.08, 'square', 0.04, 0.06); },
+    nurse() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.15, 'triangle', 0.06, i * 0.1)); },
+    alarm() { tone(880, 0.12, 'square', 0.04); tone(660, 0.12, 'square', 0.04, 0.14); },
+    deny() { tone(150, 0.12, 'square', 0.05); },
+    fanfare() {
+      [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 'square', 0.06, i * 0.13));
+      [523, 659, 784, 1046].forEach(f => tone(f, 1.1, 'triangle', 0.045, 0.6));
+      [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.14, 'square', 0.05, 1.8 + i * 0.1));
+      [784, 988, 1175, 1568].forEach(f => tone(f, 1.2, 'triangle', 0.04, 2.25));
+    },
+    firework() { noise(0.35, 0.1, 0, 900); for (let i = 0; i < 6; i++) noise(0.03, 0.04, 0.2 + i * 0.06 + Math.random() * 0.04, 5000); },
+    clear() { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => tone(f, 0.12, 'square', 0.06, i * 0.11)); },
+    over() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.25, 'square', 0.06, i * 0.22)); },
+    elfHit() { tone(700, 0.15, 'square', 0.04, 0, 200); }
+  };
+  // hudba: vlastní svižná melodie ve stylu bubblegum popu začátku 70. let
+  // (houpavý bas „um-pa“, cvakání na dobu, krátké ptačí „cvrlikání“ jako háček)
+  const SONG = (() => {
+    const mel = [
+    // sloka (C C F C G G C G) – délky v osminách, 0 = pauza, tóny nad 89 = „cvrlikání“
+    [76, 1], [76, 1], [79, 2], [76, 1], [74, 1], [72, 2],
+    [74, 1], [76, 1], [79, 1], [81, 1], [79, 4],
+    [81, 1], [81, 1], [84, 2], [81, 1], [79, 1], [77, 2],
+    [76, 1], [79, 1], [76, 1], [72, 1], [76, 4],
+    [74, 1], [74, 1], [79, 2], [77, 1], [76, 1], [74, 2],
+    [71, 1], [74, 1], [79, 1], [83, 1], [81, 1], [79, 3],
+    [84, 1], [83, 1], [81, 1], [79, 1], [76, 1], [79, 1], [72, 2],
+    [91, 0.5], [91, 0.5], [0, 1], [86, 0.5], [86, 0.5], [0, 1], [83, 1], [79, 3],
+    // refrén (F C G C F C G C)
+    [77, 1], [81, 1], [84, 2], [84, 1], [86, 1], [84, 1], [81, 1],
+    [79, 2], [76, 2], [79, 4],
+    [79, 1], [81, 1], [83, 2], [86, 2], [83, 1], [79, 1],
+    [84, 4], [96, 0.5], [96, 0.5], [0, 0.5], [91, 0.5], [91, 0.5], [0, 1.5],
+    [77, 1], [81, 1], [84, 2], [84, 1], [86, 1], [88, 2],
+    [88, 1], [86, 1], [84, 2], [79, 2], [76, 2],
+    [74, 1], [76, 1], [77, 1], [79, 1], [81, 1], [83, 1], [86, 2],
+    [84, 2], [79, 2], [84, 4]
+  ];
+    const ev = []; let p = 0;
+    for (const [n, d] of mel) { if (n) ev.push([p, n, d * 2]); p += d * 2; }
+    return { ev, len: p };
+  })();
+  const SONG_BARS = ['C', 'C', 'F', 'C', 'G', 'G', 'C', 'G', 'F', 'C', 'G', 'C', 'F', 'C', 'G', 'C'];
+  const SONG_ROOT = { C: 48, F: 53, G: 55 };
+  const SONG_TRI = { C: [60, 64, 67], F: [60, 65, 69], G: [59, 62, 67] };
+  const midiF = n => 440 * Math.pow(2, (n - 69) / 12);
+  const mus = { next: 0, s: 0, six: 0.112, on: false };
+  function musicTick() {
+    if (!AU.ctx || !mus.on || !AU.on) return;
+    const now = AU.ctx.currentTime;
+    if (mus.next < now) mus.next = now + 0.05;
+    while (mus.next < now + 0.4) {
+      const st = mus.s, w = mus.next - now;
+      for (const [at, n, d] of SONG.ev) if (at === st) {
+        if (n >= 90) tone(midiF(n), 0.07, 'sine', 0.035, w, midiF(n) * 1.35);
+        else { tone(midiF(n), Math.max(0.08, d * mus.six * 0.85), 'square', 0.016, w); tone(midiF(n + 12), 0.05, 'triangle', 0.008, w); }
+      }
+      const ch = SONG_BARS[Math.floor(st / 16) % SONG_BARS.length];
+      if (st % 4 === 0) {
+        const q = (st % 16) / 4, root = SONG_ROOT[ch];
+        tone(midiF(q % 2 ? root + 7 : root), 0.2, 'triangle', 0.05, w);
+        if (q % 2 === 0) tone(120, 0.1, 'sine', 0.045, w, 45);
+      }
+      if (st % 4 === 2) {
+        for (const n of SONG_TRI[ch]) tone(midiF(n), 0.09, 'square', 0.006, w);
+        noise(0.03, 0.012, w, 8000);
+      }
+      if (st % 8 === 4) noise(0.06, 0.02, w, 2500);
+      mus.next += mus.six;
+      mus.s = (st + 1) % SONG.len;
+    }
+  }
+  function setSound(on) {
+    AU.on = on;
+    try { localStorage.setItem('santaFire.sound', on ? '1' : '0'); } catch (e) {}
+    if (AU.master) AU.master.gain.value = on ? 0.55 : 0;
+    document.getElementById('m-sound').textContent = on ? TXT.soundOn : TXT.soundOff;
+    document.getElementById('p-sound').textContent = on ? TXT.soundOn : TXT.soundOff;
+  }
+
+  // =====================================================================
+  //  SPRITY – kreslené tvary se stínováním, obrys se dopočítá (2× rozlišení)
+  // =====================================================================
+  const PAL = {
+    red: '#d9252f', redS: '#911219', redH: '#ff6b5f', white: '#ffffff', whiteS: '#c9d4e6',
+    skin: '#f7c49c', skinS: '#d8926a', cheek: '#ef7f76', black: '#1c1414', blackH: '#4a3c3c',
+    gold: '#ffd23f', goldS: '#c9921a', green: '#2fa84f', greenS: '#17702f', greenH: '#74e08c',
+    fur: '#a86a2f', furS: '#704217', furH: '#d9a35e', antler: '#ead09a', antlerS: '#b08c52', nose: '#ff2424',
+    wood: '#9a6131', woodS: '#5e3a17', woodH: '#c98a4e', lich: '#9bd36a', lichS: '#4f9a34', lichH: '#c8f09a',
+    steel: '#9aa6b8', steelS: '#5a6478', steelH: '#d8e0ec', snow: '#ffffff', snowS: '#cfe0f5', ice: '#a8dcff', iceS: '#5f9fe0'
+  };
+  function art(w, h, fn, ol) {
+    const G = new Array(w * h).fill(null);
+    const set = (x, y, c) => { x = Math.floor(x); y = Math.floor(y); if (x >= 0 && y >= 0 && x < w && y < h) G[y * w + x] = c; };
+    const inPoly = (pts, x, y) => {
+      let ins = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i], [xj, yj] = pts[j];
+        if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) ins = !ins;
+      }
+      return ins;
+    };
+    const d = {
+      px: set,
+      clear(x, y) { if (x >= 0 && y >= 0 && x < w && y < h) G[y * w + x] = null; },
+      rect(x, y, ww, hh, c) { for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) set(i, j, c); },
+      srect(x, y, ww, hh, c, s, hi) { for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) { const f = (i - x) / Math.max(1, ww - 1); set(i, j, f > 0.72 ? s : (hi && f < 0.16 ? hi : c)); } },
+      ell(cx, cy, rx, ry, c) { for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) { const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; if (dx * dx + dy * dy <= 1) set(x, y, c); } },
+      sell(cx, cy, rx, ry, c, s, hi) {
+        for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+          const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+          if (dx * dx + dy * dy > 1) continue;
+          set(x, y, dx * 0.8 + dy * 0.45 > 0.5 ? s : (hi && -dx * 0.6 - dy * 0.7 > 0.5 ? hi : c));
+        }
+      },
+      poly(pts, c) { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) if (inPoly(pts, x + 0.5, y + 0.5)) set(x, y, c); },
+      spoly(pts, c, s, hi) {
+        const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+        const x0 = Math.floor(Math.min(...xs)), x1 = Math.ceil(Math.max(...xs));
+        for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) {
+          let mn = 1e9, mx = -1;
+          for (let x = x0; x <= x1; x++) if (inPoly(pts, x + 0.5, y + 0.5)) { mn = Math.min(mn, x); mx = Math.max(mx, x); }
+          if (mx < 0) continue;
+          for (let x = mn; x <= mx; x++) { if (!inPoly(pts, x + 0.5, y + 0.5)) continue; const f = (x - mn) / Math.max(1, mx - mn); set(x, y, f > 0.7 ? s : (hi && f < 0.17 ? hi : c)); }
+        }
+      },
+      line(x0, y0, x1, y1, c) {
+        x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+        const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+        let err = dx + dy;
+        for (;;) { set(x0, y0, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } }
+      },
+      dots(list, c) { for (const [x, y] of list) set(x, y, c); }
+    };
+    fn(d, PAL);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d');
+    const filled = (x, y) => x >= 0 && y >= 0 && x < w && y < h && G[y * w + x] !== null;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let col = G[y * w + x];
+      if (col === null && ol !== false && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) col = ol || '#120a18';
+      if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
+    }
+    return cv;
+  }
+  function flipped(cv) {
+    const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+    const g = c.getContext('2d'); g.translate(cv.width, 0); g.scale(-1, 1); g.drawImage(cv, 0, 0); return c;
+  }
+  // malé ikonky lišty z textu
+  const IPAL = { k: '#1a1020', r: '#d9252f', y: '#ffd23f', Y: '#c9921a', o: '#ff8a2a', b: '#9a6131', m: '#ff2a2a', w: '#ffffff', W: '#c9d4e6', u: '#ff7a2a', U: '#ffd0a0', s: '#f7c49c', g: '#2fa84f', B: '#4fa3ff', c: '#bfe6ff', L: '#9bd36a', l: '#4f9a34', H: '#c8f09a' };
+  function icon(rows) {
+    const cv = document.createElement('canvas'); cv.width = rows[0].length; cv.height = rows.length;
+    const g = cv.getContext('2d');
+    rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { g.fillStyle = IPAL[r[x]]; g.fillRect(x, y, 1, 1); } });
+    return cv;
+  }
+
+  const SP = {};
+  function santaArt(walk) {
+    return art(30, 40, (d, P) => {
+      // nohy a boty
+      if (walk) { d.rect(9, 30, 5, 5, P.redS); d.rect(16, 30, 5, 5, P.red); d.srect(7, 35, 7, 4, P.black, P.black, P.blackH); d.srect(16, 35, 7, 4, P.black, P.black, P.blackH); }
+      else { d.rect(10, 30, 5, 5, P.redS); d.rect(15, 30, 5, 5, P.red); d.srect(9, 35, 6, 4, P.black, P.black, P.blackH); d.srect(15, 35, 7, 4, P.black, P.black, P.blackH); }
+      // zadní ruka
+      d.sell(8, 22, 3, 5, P.redS);
+      // kabát
+      d.spoly([[8, 16], [22, 16], [24, 31], [6, 31]], P.red, P.redS, P.redH);
+      d.rect(6, 29, 19, 3, P.white); d.rect(20, 29, 5, 3, P.whiteS);
+      d.rect(14, 17, 2, 12, P.white);
+      d.rect(7, 24, 17, 3, P.black); d.srect(13, 24, 5, 3, P.gold, P.goldS); d.px(15, 25, P.black);
+      // přední ruka s proudnicí
+      d.rect(19, 19, 6, 4, P.red); d.rect(19, 21, 6, 2, P.redS);
+      d.rect(23, 19, 2, 4, P.white);
+      d.sell(26, 21, 2.4, 2.4, P.black, P.black, P.blackH);
+      d.srect(26, 17, 4, 3, P.steel, P.steelS, P.steelH);
+      // vousy a obličej
+      d.sell(15, 15, 6.6, 5.2, P.white, P.whiteS);
+      d.sell(15, 10, 5.4, 4, P.skin, P.skinS);
+      d.dots([[13, 9], [18, 9]], P.black);
+      d.dots([[11, 11], [20, 11]], P.cheek);
+      d.px(16, 11, P.skinS);
+      d.rect(11, 13, 4, 2, P.white); d.rect(16, 13, 4, 2, P.white);
+      // čepice
+      d.spoly([[9, 7], [22, 7], [19, 2], [13, 1]], P.red, P.redS, P.redH);
+      d.poly([[15, 1.5], [19, 2], [26, 5], [24, 7]], P.redS);
+      d.srect(8, 6, 15, 3, P.white, P.whiteS);
+      d.sell(26, 7, 2.3, 2.3, P.white, P.whiteS);
+    });
+  }
+  function elfArt(walk) {
+    return art(22, 30, (d, P) => {
+      for (let y = 23; y < 27; y++) { const c = y % 2 ? P.white : P.red; if (walk) { d.rect(6, y, 3, 1, c); d.rect(12, y, 3, 1, c); } else { d.rect(7, y, 3, 1, c); d.rect(11, y, 3, 1, c); } }
+      if (walk) { d.rect(4, 27, 5, 2, P.greenS); d.rect(12, 27, 5, 2, P.greenS); d.px(3, 26, P.greenS); d.px(17, 26, P.greenS); }
+      else { d.rect(5, 27, 5, 2, P.greenS); d.rect(11, 27, 5, 2, P.greenS); d.px(4, 26, P.greenS); d.px(16, 26, P.greenS); }
+      d.spoly([[6, 16], [15, 16], [17, 23.5], [4, 23.5]], P.green, P.greenS, P.greenH);
+      d.dots([[4, 23], [6, 22], [8, 23], [10, 22], [12, 23], [14, 22], [16, 23]], P.greenS);
+      d.rect(5, 20, 11, 1, P.black); d.px(10, 20, P.gold);
+      d.rect(6, 16, 9, 1, P.red);
+      d.rect(15, 17, 4, 2, P.green); d.px(19, 17, P.skin); d.px(19, 18, P.skin);
+      d.poly([[6, 11], [2, 9], [6, 14]], P.skin);
+      d.poly([[15, 11], [19, 9], [15, 14]], P.skinS);
+      d.sell(10.5, 12.5, 4.6, 4.2, P.skin, P.skinS);
+      d.dots([[8, 12], [13, 12]], P.black);
+      d.dots([[7, 14], [14, 14]], P.cheek);
+      d.rect(9, 15, 3, 1, P.redS);
+      d.spoly([[5.5, 9.5], [15.5, 9.5], [12, 2.5], [9, 1.5]], P.green, P.greenS, P.greenH);
+      d.poly([[9, 1.5], [12, 2.5], [18, 1], [17, 0]], P.green);
+      d.sell(18.5, 1.2, 1.6, 1.6, P.gold, P.goldS);
+      d.rect(5, 8, 11, 2, P.red); d.rect(13, 8, 3, 2, P.redS);
+    });
+  }
+  // lučištník: fialová kápě s cípem dozadu, maska přes oči, toulec se šípy
+  function archArt(walk) {
+    return art(22, 30, (d, P) => {
+      const V = '#7a3fc0', VS = '#4a1f80', VH = '#b07af0', BR = '#6a3a1a';
+      for (let y = 23; y < 27; y++) { const c = y % 2 ? '#2a1a40' : '#ffd23f'; if (walk) { d.rect(6, y, 3, 1, c); d.rect(12, y, 3, 1, c); } else { d.rect(7, y, 3, 1, c); d.rect(11, y, 3, 1, c); } }
+      if (walk) { d.rect(4, 27, 5, 2, BR); d.rect(12, 27, 5, 2, BR); } else { d.rect(5, 27, 5, 2, BR); d.rect(11, 27, 5, 2, BR); }
+      // toulec na zádech se šípy
+      d.srect(2, 13, 4, 10, BR, '#3a1a08', '#9a5a2a');
+      d.rect(2, 9, 1, 4, '#c9d4e6'); d.rect(4, 8, 1, 5, '#c9d4e6'); d.dots([[2, 8], [4, 7]], '#ff3b5c'); d.dots([[1, 8], [3, 7], [5, 7]], '#ffffff');
+      d.spoly([[6, 16], [15, 16], [17, 23.5], [4, 23.5]], V, VS, VH);
+      d.rect(5, 20, 11, 1, '#ffd23f');
+      d.rect(15, 17, 4, 2, V); d.px(19, 17, P.skin); d.px(19, 18, P.skin);
+      d.sell(10.5, 12.5, 4.6, 4.2, P.skin, P.skinS);
+      d.rect(6, 11, 10, 3, '#1a1020'); d.dots([[8, 12], [13, 12]], '#ffd23f');
+      d.rect(9, 15, 3, 1, P.redS);
+      // kápě s dlouhým cípem dozadu
+      d.spoly([[5, 11], [6, 6], [10, 3.5], [14, 4.5], [16.5, 8], [16, 11], [15, 8.5], [6.5, 8.5]], V, VS, VH);
+      d.poly([[6, 6], [2, 5], [0, 7], [5, 8]], VS);
+      d.rect(6, 8, 10, 1, '#ffd23f');
+    });
+  }
+  const flowerStandArt = () => art(46, 52, (d, P) => {
+    const W1 = '#a0642e', WS = '#6a3a14', WH = '#d08a48';
+    // sloupky a pult
+    d.rect(4, 8, 3, 24, WS); d.rect(39, 8, 3, 24, WS);
+    d.srect(1, 30, 44, 20, W1, WS, WH);
+    for (let x = 4; x < 44; x += 6) d.rect(x, 33, 1, 15, WS);
+    // cedulka s kytičkou
+    d.srect(14, 35, 18, 11, P.white, P.whiteS);
+    d.sell(23, 40, 3, 3, '#ff5fa8', '#c0307a'); d.sell(23, 40, 1.2, 1.2, P.gold); d.rect(22, 43, 1, 2, P.green);
+    // kbelíky s květinami
+    for (const [bx, cols] of [[6, ['#ff3b5c', '#ff5fa8']], [17, [P.gold, '#ffffff']], [28, ['#ff5fa8', '#b07af0']], [36, ['#ff3b5c', P.gold]]]) {
+      d.srect(bx, 24, 8, 7, '#9aa6b8', '#5a6478', '#c9d4e6');
+      d.rect(bx + 1, 18, 1, 6, P.green); d.rect(bx + 4, 16, 1, 8, P.green); d.rect(bx + 6, 19, 1, 5, P.green);
+      d.sell(bx + 1.5, 17, 2, 2, cols[0]); d.sell(bx + 4.5, 15, 2.2, 2.2, cols[1]); d.sell(bx + 6.5, 18, 2, 2, cols[0]);
+      d.dots([[bx + 1, 17], [bx + 4, 15], [bx + 6, 18]], P.gold);
+    }
+    // pruhovaná markýza
+    for (let x = 0; x < 46; x++) d.rect(x, 2, 1, 7, Math.floor(x / 5) % 2 ? '#ffffff' : '#ff5fa8');
+    for (let x = 0; x < 46; x += 5) d.sell(x + 2.5, 9, 2.5, 1.6, Math.floor(x / 5) % 2 ? '#ffffff' : '#ff5fa8');
+    d.rect(0, 0, 46, 2, '#c0307a');
+  });
+  const bouquetArt = () => art(12, 16, (d, P) => {
+    d.poly([[2, 7], [10, 7], [6, 15]], '#fff0f6'); d.line(6, 8, 6, 14, '#ffc0d8');
+    d.rect(5, 8, 2, 2, '#ff3b5c');
+    d.dots([[3, 6], [8, 5], [6, 7]], P.green);
+    d.sell(3.5, 4, 2, 2, '#ff3b5c'); d.sell(8, 3.5, 2, 2, '#ff5fa8'); d.sell(6, 2, 2, 2, P.gold); d.sell(5.5, 5, 1.6, 1.6, '#b07af0');
+    d.dots([[3, 4], [8, 3], [6, 2]], '#ffffff');
+  });
+  function buildSprites() {
+    SP.santaA = santaArt(false); SP.santaB = santaArt(true);
+    SP.santaAL = flipped(SP.santaA); SP.santaBL = flipped(SP.santaB);
+    SP.elfA = elfArt(false); SP.elfB = elfArt(true);
+    SP.elfAL = flipped(SP.elfA); SP.elfBL = flipped(SP.elfB);
+    SP.flowerStand = flowerStandArt(); SP.bouquet = bouquetArt();
+    SP.archA = archArt(false); SP.archB = archArt(true);
+    SP.archAL = flipped(SP.archA); SP.archBL = flipped(SP.archB);
+    // velký hydrant s cedulkou H
+    SP.hydrant = art(34, 54, (d, P) => {
+      d.srect(6, 49, 22, 4, P.redS, '#5a0a10', P.red);
+      d.spoly([[9, 14], [25, 14], [26, 49], [8, 49]], P.red, P.redS, P.redH);
+      d.srect(7, 12, 20, 3, P.redS, '#5a0a10', P.red);
+      d.sell(17, 10, 8, 5, P.red, P.redS, P.redH);
+      d.sell(17, 6, 7.5, 3, P.snow, P.snowS);
+      d.srect(15, 2, 4, 3, P.steel, P.steelS, P.steelH);
+      // vývody
+      d.srect(2, 30, 7, 6, P.steel, P.steelS, P.steelH); d.rect(1, 29, 2, 8, P.steelS);
+      d.srect(25, 30, 8, 6, P.steel, P.steelS, P.steelH); d.rect(32, 29, 2, 8, P.steelS);
+      // cedulka H
+      d.rect(10, 17, 14, 12, P.red); d.rect(11, 18, 12, 10, P.white);
+      d.rect(13, 19, 2, 8, P.red); d.rect(19, 19, 2, 8, P.red); d.rect(15, 22, 4, 2, P.red);
+      d.line(9, 37, 9, 42, P.steelS); d.line(25, 37, 25, 42, P.steelS);
+      d.rect(10, 42, 14, 1, P.steelS);
+    });
+    // velké sněžné dělo
+    SP.cannon = art(70, 50, (d, P) => {
+      // hlaveň mířící vzhůru doprava
+      d.spoly([[8, 34], [52, 6], [60, 16], [18, 42]], P.snow, P.snowS, P.white);
+      d.spoly([[50, 3], [58, 0], [66, 13], [60, 18]], P.iceS, '#2f6fae', P.ice);
+      d.sell(62, 8, 3, 3, P.snow, P.snowS);
+      for (const k of [0.3, 0.55, 0.8]) { const x = 8 + 44 * k, y = 34 - 28 * k; d.line(x, y, x + 9, y + 9, P.gold); d.line(x + 1, y, x + 10, y + 9, P.goldS); }
+      // lafeta a kola
+      d.srect(10, 36, 34, 6, P.wood, P.woodS, P.woodH);
+      for (const cx of [16, 38]) { d.sell(cx, 42, 7, 7, P.woodS, '#3a2010'); d.sell(cx, 42, 5, 5, P.wood, P.woodS, P.woodH); d.sell(cx, 42, 2, 2, P.steel, P.steelS); }
+      // hromádka sněhových koulí
+      for (const [x, y] of [[50, 44], [57, 44], [64, 44], [53, 38], [60, 38], [57, 32]]) d.sell(x, y, 3.6, 3.6, P.snow, P.snowS, P.white);
+    });
+    // krmelec s lišejníkem
+    SP.feeder = art(50, 52, (d, P) => {
+      d.srect(4, 18, 4, 34, P.wood, P.woodS, P.woodH); d.srect(42, 18, 4, 34, P.wood, P.woodS, P.woodH);
+      d.spoly([[0, 20], [25, 4], [50, 20], [46, 22], [25, 9], [4, 22]], P.woodS, '#3a2010', P.wood);
+      d.poly([[2, 18], [25, 2], [48, 18], [44, 18], [25, 6], [6, 18]], P.snow);
+      d.srect(7, 24, 36, 18, P.wood, P.woodS, P.woodH);
+      for (let x = 9; x < 42; x += 4) d.rect(x, 24, 1, 18, P.woodS);
+      d.rect(8, 36, 34, 5, '#d8c79a'); for (let x = 9; x < 41; x += 3) d.px(x, 37, '#b8a070');
+      d.srect(5, 42, 40, 3, P.wood, P.woodS, P.woodH);
+    });
+    // pumpa (sob ji šlape přední nohou)
+    SP.pump = art(26, 44, (d, P) => {
+      d.srect(4, 8, 14, 32, '#3f6fb0', '#22457a', '#7aa6e0');
+      d.sell(11, 8, 7, 3, '#7aa6e0', '#3f6fb0');
+      d.srect(2, 38, 18, 5, P.steelS, '#353c4a', P.steel);
+      d.rect(5, 14, 12, 2, P.gold); d.rect(5, 30, 12, 2, P.gold);
+      d.srect(0, 12, 5, 5, P.steel, P.steelS, P.steelH);
+      d.srect(0, 32, 5, 5, P.steel, P.steelS, P.steelH);
+      d.sell(11, 22, 3.5, 3.5, P.white, P.whiteS); d.line(11, 22, 13, 20, P.black);
+    });
+    SP.deerBody = art(56, 50, (d, P) => {
+      d.rect(40, 34, 4, 12, P.furS); d.rect(46, 34, 4, 12, P.fur);
+      d.rect(40, 45, 4, 3, P.black); d.rect(46, 45, 4, 3, P.black);
+      d.rect(22, 34, 4, 12, P.furS); d.rect(22, 45, 4, 3, P.black);
+      d.sell(36, 28, 15, 9, P.fur, P.furS, P.furH);
+      d.sell(36, 33, 10, 3, P.furH, P.fur);
+      d.sell(51, 22, 2.4, 2.4, P.white, P.whiteS);
+      d.spoly([[16, 14], [25, 14], [30, 27], [21, 30]], P.fur, P.furS, P.furH);
+      d.line(19, 28, 29, 22, P.red); d.line(19, 29, 29, 23, P.red); d.line(20, 30, 29, 24, P.redS);
+      d.sell(22, 31, 2, 2, P.gold, P.goldS);
+    });
+    const head = tired => art(32, 26, (d, P) => {
+      d.line(17, 9, 15, 1, P.antler); d.line(16, 5, 12, 2, P.antler); d.line(15, 2, 14, 0, P.antler); d.line(16, 6, 13, 6, P.antler);
+      d.line(21, 9, 24, 1, P.antlerS); d.line(23, 5, 27, 2, P.antlerS); d.line(24, 2, 25, 0, P.antlerS);
+      d.poly([[21, 11], [27, 8], [24, 14]], P.furS);
+      d.spoly([[22, 21], [21, 13], [17, 9], [11, 10], [5, 14], [3, 18], [5, 21], [12, 22], [17, 24]], P.fur, P.furS, P.furH);
+      d.sell(7, 18, 3.6, 2.8, P.furH, P.fur);
+      d.sell(3.5, 16.5, 2.6, 2.4, P.nose, P.redS, P.redH);
+      d.px(2, 15, P.white);
+      if (tired) { d.rect(13, 14, 3, 1, P.black); } else { d.rect(14, 13, 2, 2, P.black); d.px(14, 13, P.white); }
+    });
+    SP.deerHead = head(false); SP.deerHeadT = head(true);
+    // sestra – je poznat, že je to žena: dlouhé vlasy, rtěnka, řasy, šaty se sukní
+    const nurseArt = (walk, ph) => art(24, 38, (d, P) => {
+      const hair = '#b8642a', hairS = '#7a3a12', hairH = '#e3954f';
+      const st = '#fbe9ee';
+      const lx = walk ? (ph ? 8 : 10) : 9, rx = walk ? (ph ? 14 : 12) : 13;
+      d.rect(lx, 29, 3, 6, st); d.rect(rx, 29, 3, 6, st);
+      d.rect(lx - 1, 35, 4, 2, P.red); d.rect(rx, 35, 4, 2, P.red);
+      // vlasy dozadu až na ramena
+      d.spoly([[6, 3], [18, 3], [19, 17], [15, 17], [15, 9], [9, 9], [9, 17], [5, 17]], hair, hairS, hairH);
+      // šaty: zúžený pas, rozšířená sukně
+      d.spoly([[8, 14], [16, 14], [17, 20], [21, 30], [3, 30], [7, 20]], P.white, P.whiteS, P.white);
+      d.rect(7, 20, 10, 2, '#ff8fb0');
+      d.rect(11, 15, 2, 4, P.red); d.rect(10, 16, 4, 2, P.red);
+      d.sell(6, 19, 1.6, 4, P.white, P.whiteS); d.sell(18, 19, 1.6, 4, P.white, P.whiteS);
+      d.dots([[5, 23], [6, 23], [18, 23], [19, 23]], P.skin);
+      // obličej
+      d.sell(12, 9, 4.2, 4.6, P.skin, P.skinS);
+      d.rect(8, 4, 9, 3, hair); d.dots([[8, 7], [16, 7]], hair);
+      d.dots([[10, 9], [14, 9]], P.black); d.dots([[9, 8], [15, 8]], P.black);
+      d.dots([[9, 11], [15, 11]], P.cheek);
+      d.rect(11, 12, 3, 1, '#e0203a');
+      // čepeček s křížkem
+      d.srect(8, 1, 9, 3, P.white, P.whiteS); d.rect(12, 1, 1, 3, P.red); d.rect(11, 2, 3, 1, P.red);
+      if (walk) { d.srect(17, 23, 7, 6, P.red, P.redS, P.redH); d.rect(19, 22, 3, 1, P.black); d.rect(20, 24, 1, 3, P.white); d.rect(19, 25, 3, 1, P.white); }
+    });
+    SP.nurse = nurseArt(false);
+    SP.nurseW1 = nurseArt(true, 0); SP.nurseW2 = nurseArt(true, 1);
+    SP.nurseW1L = flipped(SP.nurseW1); SP.nurseW2L = flipped(SP.nurseW2);
+    // londýnská telefonní budka (zadní část s vnitřkem + přední rám s příčkami)
+    const boothBody = (d, P, front) => {
+      const R1 = '#d0141f', RS = '#7d0a10', RH = '#ff5a4f';
+      if (!front) {
+        d.rect(5, 15, 24, 39, '#2a3e5c');
+        d.rect(6, 16, 22, 1, '#3d5a84');
+        // telefon na zadní stěně
+        d.srect(20, 26, 6, 9, '#2a2a2a', '#111111', '#555555'); d.rect(21, 25, 4, 2, '#111111');
+      }
+      // střecha – oblouk a korunka
+      d.spoly([[2, 10], [6, 4], [17, 1], [28, 4], [32, 10]], R1, RS, RH);
+      d.rect(15, 0, 4, 2, P.gold); d.px(17, 0, P.goldS);
+      d.srect(1, 10, 32, 5, R1, RS, RH);
+      d.rect(5, 11, 24, 3, '#f4f0e0');
+      for (let x = 7; x < 27; x += 3) d.rect(x, 12, 2, 1, '#333333');
+      // sloupky a rám
+      d.srect(1, 15, 4, 40, R1, RS, RH); d.srect(29, 15, 4, 40, R1, RS, RH);
+      d.rect(5, 15, 24, 2, R1); d.rect(5, 52, 24, 3, R1);
+      for (let x = 5; x <= 29; x += 8) d.rect(x, 17, 1, 35, R1);
+      for (let y = 17; y < 53; y += 6) d.rect(5, y, 24, 1, R1);
+      d.rect(5, 17, 1, 35, RH);
+      d.srect(0, 55, 34, 5, RS, '#4a0508', R1);
+      if (!front) d.rect(27, 33, 2, 3, P.gold);
+    };
+    SP.boothBack = art(34, 60, (d, P) => boothBody(d, P, false));
+    const fireBoothBody = (d, P, front) => {
+      const Y1 = '#f2b21b', YS = '#a8740a', YH = '#ffe070';
+      if (!front) {
+        d.rect(4, 14, 38, 38, '#2a3e5c'); d.rect(5, 15, 36, 1, '#3d5a84');
+        // poplachová skříňka se zvonkem
+        d.srect(28, 22, 10, 13, P.red, P.redS, P.redH); d.sell(33, 28, 2.6, 2.6, P.white, P.whiteS); d.sell(33, 28, 1.2, 1.2, P.red);
+        d.sell(33, 18.5, 3, 2.4, P.gold, P.goldS); d.rect(32, 21, 2, 1, P.goldS);
+        // hasičská sekyra na stěně
+        d.rect(8, 20, 2, 16, P.wood); d.poly([[6, 19], [12, 19], [11, 24], [7, 24]], P.steel);
+      }
+      // plochá červená střecha s majákem
+      d.srect(0, 4, 46, 4, P.red, P.redS, P.redH);
+      d.srect(19, 0, 8, 4, '#4fa3ff', '#1f5fb0', '#9fd4ff');
+      // cedule
+      d.srect(1, 7, 44, 9, P.red, P.redS, P.redH);
+      // sloupky a rám
+      d.srect(0, 16, 4, 38, Y1, YS, YH); d.srect(42, 16, 4, 38, Y1, YS, YH);
+      d.rect(4, 14, 38, 2, Y1); d.rect(4, 50, 38, 3, Y1);
+      for (let x = 4; x <= 42; x += 19) d.rect(x, 16, 1, 34, Y1);
+      for (let y = 16; y < 50; y += 11) d.rect(4, y, 38, 1, Y1);
+      d.rect(4, 16, 1, 34, YH);
+      // výstražné pruhy dole
+      for (let x = 0; x < 46; x++) d.rect(x, 53, 1, 5, Math.floor((x + 2) / 4) % 2 ? '#1a1020' : Y1);
+    };
+    SP.fbBack = art(46, 58, (d, P) => fireBoothBody(d, P, false));
+    SP.fbFront = art(46, 58, (d, P) => fireBoothBody(d, P, true), false);
+    const fmArt = (ph) => art(24, 40, (d, P) => {
+      const NV = '#1f2f5a', NS = '#111a38', NH = '#3a52a0', RF = '#ffd23f', SV = '#dfe6ef';
+      const lx = ph === 1 ? 6 : ph === 2 ? 10 : 8, rx = ph === 1 ? 14 : ph === 2 ? 11 : 13;
+      d.rect(lx, 28, 4, 8, NV); d.rect(rx, 28, 4, 8, NV); d.rect(lx, 32, 4, 1, RF); d.rect(rx, 32, 4, 1, RF);
+      d.rect(lx - 1, 36, 6, 3, '#111111'); d.rect(rx, 36, 6, 3, '#111111');
+      d.srect(5, 15, 14, 14, NV, NS, NH);
+      d.rect(5, 19, 14, 2, RF); d.rect(5, 20, 14, 1, SV); d.rect(5, 25, 14, 2, RF); d.rect(5, 26, 14, 1, SV);
+      d.rect(11, 15, 2, 13, NS);
+      d.srect(2, 16, 3, 10, NV, NS); d.srect(19, 16, 3, 10, NV, NS); d.rect(2, 22, 3, 1, RF); d.rect(19, 22, 3, 1, RF);
+      d.rect(2, 26, 3, 3, '#111111'); d.rect(19, 26, 3, 3, '#111111');
+      d.sell(12, 10.5, 4, 4, P.skin, P.skinS);
+      d.dots([[10, 10], [14, 10]], P.black); d.rect(9, 12, 6, 2, '#6a3a14'); d.dots([[8, 13], [15, 13]], '#6a3a14');
+      // helma
+      d.spoly([[6, 8], [7, 4], [12, 1.5], [17, 4], [18, 8]], P.red, P.redS, P.redH);
+      d.rect(4, 8, 16, 2, P.redS); d.rect(11, 3, 2, 4, P.gold); d.rect(10, 4, 4, 2, P.gold);
+    });
+    SP.fm0 = fmArt(0); SP.fm1 = fmArt(1); SP.fm2 = fmArt(2);
+    SP.fm0L = flipped(SP.fm0); SP.fm1L = flipped(SP.fm1); SP.fm2L = flipped(SP.fm2);
+    const zooBoothBody = (d, P, front) => {
+      const G1 = '#2fa84f', GS = '#17702f', GH = '#7ee08f';
+      if (!front) {
+        d.rect(4, 15, 38, 37, '#2a3e5c'); d.rect(5, 16, 36, 1, '#3d5a84');
+        // plakát se sobem a telefon
+        d.srect(7, 21, 12, 14, '#f4f0e0', '#c9bfa6');
+        d.line(10, 27, 9, 23, P.antler); d.line(16, 27, 17, 23, P.antler); d.sell(13, 29, 3, 3, P.fur, P.furS); d.px(13, 31, P.nose);
+        d.srect(30, 24, 7, 10, '#2a2a2a', '#111111', '#555555'); d.rect(31, 23, 5, 2, '#111111');
+      }
+      // dřevěná sedlová střecha
+      d.spoly([[-1, 9], [23, 0], [47, 9]], P.wood, P.woodS, P.woodH);
+      for (let x = 2; x < 44; x += 5) d.rect(x, 7, 2, 2, P.woodS);
+      // cedule
+      d.srect(4, 9, 38, 8, '#f4e2b8', '#b89a60', '#fff6dc');
+      // sloupky a rám
+      d.srect(0, 15, 4, 39, G1, GS, GH); d.srect(42, 15, 4, 39, G1, GS, GH);
+      d.rect(4, 17, 38, 1, G1); d.rect(4, 50, 38, 3, G1);
+      for (let x = 4; x <= 42; x += 19) d.rect(x, 17, 1, 33, G1);
+      for (let y = 17; y < 50; y += 11) d.rect(4, y, 38, 1, G1);
+      d.rect(4, 17, 1, 33, GH);
+      // tlapky dole
+      d.srect(0, 53, 46, 5, GS, '#0a4a1a', G1);
+      for (const x of [8, 22, 36]) { d.rect(x, 55, 3, 2, '#f4e2b8'); d.dots([[x - 1, 54], [x + 1, 53], [x + 3, 54]], '#f4e2b8'); }
+    };
+    SP.zbBack = art(46, 58, (d, P) => zooBoothBody(d, P, false));
+    SP.zbFront = art(46, 58, (d, P) => zooBoothBody(d, P, true), false);
+    const kpArt = (ph) => art(24, 40, (d, P) => {
+      const KH = '#c8a860', KS = '#8a7038', KHH = '#e8d090', SH = '#4f7a3a';
+      const lx = ph === 1 ? 6 : ph === 2 ? 10 : 8, rx = ph === 1 ? 14 : ph === 2 ? 11 : 13;
+      d.rect(lx, 30, 3, 6, P.skin); d.rect(rx, 30, 3, 6, P.skin);
+      d.rect(lx, 32, 3, 3, P.white); d.rect(rx, 32, 3, 3, P.white);
+      d.rect(lx - 1, 36, 5, 3, '#5a3010'); d.rect(rx, 36, 5, 3, '#5a3010');
+      d.srect(6, 25, 12, 6, SH, '#2f5a20', '#6f9a4a');
+      d.srect(5, 14, 14, 12, KH, KS, KHH);
+      d.rect(6, 17, 4, 3, KS); d.rect(14, 17, 4, 3, KS); d.rect(11, 14, 2, 12, KS);
+      d.srect(2, 15, 3, 9, KH, KS); d.srect(19, 15, 3, 9, KH, KS);
+      d.rect(2, 24, 3, 3, P.skin); d.rect(19, 24, 3, 3, P.skin);
+      // kyblík
+      d.srect(19, 26, 5, 5, P.steel, P.steelS, P.steelH); d.sell(21.5, 26, 2, 1.2, P.lich);
+      d.sell(12, 10, 4, 4, P.skin, P.skinS);
+      d.dots([[10, 10], [14, 10]], P.black); d.rect(11, 12, 3, 1, P.redS); d.dots([[9, 11], [15, 11]], P.cheek);
+      // tropická helma
+      d.spoly([[6, 7], [7, 3], [12, 1], [17, 3], [18, 7]], '#e8d8a8', '#b8a070', '#fff4d0');
+      d.rect(3, 7, 18, 2, '#d8c080'); d.rect(6, 6, 12, 1, '#6a3a14');
+    });
+    SP.kp0 = kpArt(0); SP.kp1 = kpArt(1); SP.kp2 = kpArt(2);
+    SP.kp0L = flipped(SP.kp0); SP.kp1L = flipped(SP.kp1); SP.kp2L = flipped(SP.kp2);
+    SP.iKeeper = art(18, 12, (d, P) => {
+      d.spoly([[3, 8], [4, 3], [9, 0.5], [14, 3], [15, 8]], '#e8d8a8', '#b8a070', '#fff4d0');
+      d.rect(0, 8, 18, 3, '#d8c080'); d.rect(3, 6, 12, 1, '#6a3a14');
+    });
+    SP.iHelmet = art(16, 13, (d, P) => {
+      d.spoly([[2, 10], [3, 5], [8, 1.5], [13, 5], [14, 10]], P.red, P.redS, P.redH);
+      d.rect(0, 10, 16, 2, P.redS); d.rect(7, 3, 2, 6, P.gold); d.rect(6, 5, 4, 2, P.gold);
+    });
+    SP.boothFront = art(34, 60, (d, P) => boothBody(d, P, true), false);
+    // sanitka (jede zleva doprava, zadní dveře vlevo)
+    SP.amb = art(98, 44, (d, P) => {
+      d.srect(2, 6, 68, 30, P.white, P.whiteS, P.white);
+      d.spoly([[70, 12], [84, 12], [94, 22], [94, 36], [70, 36]], P.white, P.whiteS, P.white);
+      d.poly([[73, 15], [83, 15], [90, 23], [73, 23]], '#5fb7ff'); d.line(74, 16, 80, 16, '#cfeeff');
+      d.rect(2, 24, 92, 4, P.red); d.rect(2, 28, 92, 1, P.redS);
+      d.rect(30, 10, 6, 16, P.red); d.rect(25, 15, 16, 6, P.red);
+      d.rect(46, 10, 16, 10, '#5fb7ff'); d.rect(47, 11, 6, 2, '#cfeeff');
+      d.rect(3, 8, 1, 26, P.whiteS); d.rect(12, 8, 1, 26, P.whiteS);
+      d.rect(92, 30, 3, 3, P.gold); d.rect(1, 30, 2, 4, P.red);
+      d.srect(0, 34, 96, 3, P.steelS, '#353c4a', P.steel);
+      for (const cx of [18, 78]) { d.sell(cx, 37, 7, 7, '#1c1c24', '#0a0a10'); d.sell(cx, 37, 3, 3, P.steel, P.steelS); }
+      d.rect(30, 3, 14, 3, '#2a2a3a');
+    });
+    // vrtulník záchranky na heliportu
+    SP.heli = art(80, 30, (d, P) => {
+      d.rect(46, 0, 2, 4, '#3a3a44');
+      d.spoly([[30, 6], [58, 6], [68, 12], [70, 20], [64, 24], [32, 24], [28, 16]], P.white, P.whiteS, P.white);
+      d.poly([[58, 8], [66, 12], [68, 18], [58, 18]], '#5fb7ff'); d.line(59, 9, 63, 11, '#cfeeff');
+      d.rect(29, 15, 40, 3, P.red);
+      d.rect(42, 8, 3, 8, P.red); d.rect(40, 10, 7, 3, P.red);
+      d.spoly([[2, 10], [30, 12], [30, 17], [4, 14]], P.white, P.whiteS, P.white);
+      d.rect(2, 12, 26, 1, P.red);
+      d.spoly([[0, 4], [5, 4], [7, 12], [2, 13]], P.red, P.redS, P.redH);
+      d.sell(3, 9, 3, 3, '#9aa6b8', '#5a6478');
+      d.rect(36, 24, 2, 4, '#5a6478'); d.rect(58, 24, 2, 4, '#5a6478'); d.rect(30, 28, 36, 2, '#4a5363');
+    });
+    // stetoskop k panelu pacientů
+    SP.steth = art(34, 64, (d, P) => {
+      const tub = '#2b2f3a', met = P.steel;
+      d.rect(5, 0, 3, 3, '#1a1a1a'); d.rect(25, 0, 3, 3, '#1a1a1a');
+      d.line(6, 3, 8, 14, met); d.line(7, 3, 9, 14, met); d.line(26, 3, 24, 14, met); d.line(27, 3, 25, 14, met);
+      for (const [a, b, c, e] of [[8, 14, 16, 24], [24, 14, 16, 24], [16, 24, 16, 40], [16, 40, 10, 50], [10, 50, 12, 54]]) { d.line(a, b, c, e, tub); d.line(a + 1, b, c + 1, e, tub); }
+      d.sell(16, 57, 7, 6, met, P.steelS, P.steelH); d.sell(16, 57, 4, 3.4, '#cfd8e6', P.steel);
+    });
+    SP.elfIcon = icon(['...y..', '..ggg.', '.ggggg', '.sksk.', '.ssss.', '.rrrr.', '.g..g.']);
+    SP.drop = icon(['..B..', '..B..', '.BBB.', 'BBcBB', 'BcBBB', 'BBBBB', '.BBB.']);
+    SP.fireIcon = icon(['..m..', '.mm..', '.mom.', 'mmoom', 'moyom', 'moyym', '.mmm.']);
+    SP.lichIcon = icon(['.LH.L.', 'LLLLHL', 'lLLlLL', '.llll.', '..bb..', '..bb..']);
+    SP.bed = icon(['W.........', 'Ww........', 'WwwBBBBBBW', 'WWWWWWWWWW', 'W........W']);
+    SP.ambIcon = icon(['...B......', 'wwwwww....', 'wwmwwwwww.', 'wmmmwwwBww', 'wwmwwwwwww', 'rrrrrrrrrr', '.k.....k..']);
+    SP.phone = icon(['.kkkkk.', 'kk...kk', 'k.rrr.k', '.rrrrr.', '.rkrkr.', '.rrrrr.']);
+    // ---- podrobné ikony pro lištu a panel (1 bod = 1 herní pixel) ----
+    SP.iGift = art(14, 14, (d, P) => {
+      d.srect(1, 6, 12, 8, P.red, P.redS, P.redH);
+      d.srect(0, 4, 14, 3, P.redH, P.red, '#ffb0a8');
+      d.rect(6, 4, 2, 10, P.gold); d.rect(6, 4, 1, 10, '#fff09a');
+      d.sell(4, 2, 2.6, 2, P.gold, P.goldS); d.sell(10, 2, 2.6, 2, P.gold, P.goldS); d.rect(6, 2, 2, 2, P.goldS);
+    });
+    SP.iMatch = art(8, 16, (d, P) => {
+      d.srect(3, 6, 2, 10, P.woodH, P.wood);
+      d.sell(4, 6, 2.2, 2.4, P.red, P.redS, P.redH);
+      d.ell(4, 2.5, 2, 2.6, '#ff8a2a'); d.ell(4, 3, 1, 1.4, '#ffe08a');
+    });
+    SP.iElf = art(16, 15, (d, P) => {
+      d.poly([[2, 8], [13, 8], [12, 4], [9, 0], [14, 1]], P.green); d.line(3, 7, 9, 1, P.greenH);
+      d.sell(14, 1.5, 1.6, 1.6, P.gold, P.goldS);
+      d.poly([[1, 9], [4, 9], [4, 12]], P.skinS); d.poly([[14, 9], [11, 9], [11, 12]], P.skinS);
+      d.sell(7.5, 10.5, 4.2, 3.8, P.skin, P.skinS);
+      d.rect(3, 7, 10, 2, P.white);
+      d.dots([[6, 10], [9, 10]], P.black); d.dots([[5, 12], [10, 12]], P.cheek); d.rect(7, 13, 2, 1, P.redS);
+    });
+    SP.iDrop = art(10, 14, (d, P) => {
+      d.poly([[5, 0], [9, 8], [1, 8]], '#4fa3ff'); d.sell(5, 9, 4.2, 4.2, '#4fa3ff', '#1f5fb0', '#9fd4ff');
+      d.line(3, 7, 3, 10, '#ffffff'); d.px(4, 5, '#cfeaff');
+    });
+    SP.iFlame = art(12, 15, (d, P) => {
+      d.poly([[6, 0], [11, 8], [10, 13], [2, 13], [1, 8], [3, 5], [4, 8]], '#e8321a');
+      d.sell(6, 10, 4, 4, '#ff7a1a'); d.poly([[6, 3], [9, 9], [6, 13], [3, 9]], '#ff7a1a');
+      d.sell(6, 11, 2.2, 2.4, '#ffd23f'); d.px(6, 12, '#fff6c8');
+    });
+    SP.iLich = art(16, 13, (d, P) => {
+      d.sell(4, 7, 4, 3.6, P.lich, P.lichS, P.lichH); d.sell(11, 7, 4.2, 3.6, P.lich, P.lichS, P.lichH);
+      d.sell(8, 4, 4.4, 3.6, P.lichH, P.lich, '#e8ffc8'); d.sell(8, 9, 4, 3, P.lich, P.lichS);
+      d.dots([[5, 5], [10, 3], [12, 6], [7, 8]], '#e8ffc8');
+    });
+    SP.iDeer = art(16, 15, (d, P) => {
+      d.line(4, 6, 2, 1, P.antler); d.line(3, 3, 0, 2, P.antler); d.line(11, 6, 13, 1, P.antlerS); d.line(12, 3, 15, 2, P.antlerS);
+      d.sell(7.5, 9, 4.4, 4.6, P.fur, P.furS, P.furH);
+      d.sell(7.5, 12, 3, 2.4, P.furH, P.fur);
+      d.dots([[5, 8], [10, 8]], P.black);
+      d.sell(7.5, 12.4, 1.8, 1.6, P.nose, P.redS);
+    });
+    SP.iHyd = art(12, 15, (d, P) => {
+      d.sell(6, 3, 4, 3, P.red, P.redS, P.redH); d.rect(5, 0, 2, 1, P.steel);
+      d.srect(2, 5, 8, 9, P.red, P.redS, P.redH); d.srect(1, 13, 10, 2, P.redS, '#5a0a10');
+      d.rect(0, 7, 2, 3, P.steel); d.rect(10, 7, 2, 3, P.steel);
+      d.rect(4, 7, 4, 4, P.white); d.rect(4, 8, 1, 2, P.red); d.rect(7, 8, 1, 2, P.red); d.rect(5, 9, 2, 1, P.red);
+    });
+    SP.iNurse = art(14, 14, (d, P) => {
+      d.srect(0, 0, 14, 14, P.white, P.whiteS); d.clear(0, 0); d.clear(13, 0); d.clear(0, 13); d.clear(13, 13);
+      d.rect(5, 2, 4, 10, P.red); d.rect(2, 5, 10, 4, P.red); d.rect(5, 2, 1, 10, P.redH);
+    });
+    SP.iCannon = art(18, 14, (d, P) => {
+      d.spoly([[1, 9], [13, 1], [16, 5], [4, 12]], P.snow, P.snowS, P.white);
+      d.sell(15, 2.6, 2, 2, P.iceS, '#2f6fae');
+      d.sell(6, 10, 3.4, 3.4, P.woodS, '#3a2010'); d.sell(6, 10, 1.4, 1.4, P.steel);
+    });
+    SP.iSpk = art(16, 15, (d, P) => {
+      d.rect(6, 0, 4, 3, P.steel); d.srect(2, 3, 12, 3, P.red, P.redS, P.redH); d.rect(7, 6, 2, 2, P.steelS);
+      d.poly([[3, 8], [13, 8], [8, 6]], P.steel);
+      for (const [x, y] of [[2, 10], [6, 11], [10, 11], [14, 10], [4, 14], [8, 14], [12, 14]]) d.rect(x, y, 1, 2, '#4fa3ff');
+    });
+    SP.iHeart = art(24, 21, (d, P) => {
+      d.sell(7, 7, 6, 6, '#ff2a4a', '#b0102a', '#ff8a9a'); d.sell(16, 7, 6, 6, '#ff2a4a', '#b0102a');
+      d.poly([[1.5, 9], [21.5, 9], [11.5, 20]], '#ff2a4a'); d.poly([[13, 10], [21.5, 9], [11.5, 20]], '#b0102a');
+      d.rect(4, 4, 2, 3, '#ffd0d8'); d.px(6, 3, '#ffd0d8');
+    });
+    SP.iBed = art(24, 13, (d, P) => {
+      d.rect(0, 2, 2, 11, P.steelS); d.rect(22, 6, 2, 7, P.steelS);
+      d.srect(2, 7, 20, 3, P.white, P.whiteS);
+      d.sell(5, 6, 3, 2.2, P.white, P.whiteS);
+      d.sell(5, 3.5, 2.2, 2.2, P.skin, P.skinS);
+      d.srect(8, 4, 14, 4, '#4fa3ff', '#1f5fb0', '#9fd4ff');
+      d.rect(2, 10, 20, 1, P.steelS);
+    });
+    SP.iPhone = art(16, 14, (d, P) => {
+      d.spoly([[2, 6], [14, 6], [15, 13], [1, 13]], P.red, P.redS, P.redH);
+      d.sell(8, 9.5, 3.2, 2.6, P.white, P.whiteS); d.sell(8, 9.5, 1.2, 1, P.black);
+      d.srect(0, 2, 16, 3, P.black, '#000000', P.blackH); d.rect(0, 2, 3, 4, P.black); d.rect(13, 2, 3, 4, P.black);
+    });
+    SP.iAmb = art(24, 14, (d, P) => {
+      d.srect(0, 2, 16, 9, P.white, P.whiteS); d.spoly([[16, 4], [20, 4], [23, 8], [23, 11], [16, 11]], P.white, P.whiteS);
+      d.rect(18, 5, 3, 3, '#5fb7ff'); d.rect(0, 8, 23, 1, P.red);
+      d.rect(6, 3, 2, 5, P.red); d.rect(5, 4, 4, 3, P.red); d.rect(5, 4, 4, 1, P.red);
+      d.rect(9, 0, 3, 2, '#4fa3ff');
+      d.sell(5, 11.5, 2, 2, P.black); d.sell(18, 11.5, 2, 2, P.black);
+    });
+    SP.lichen = art(14, 10, (d, P) => { d.sell(4, 5, 4, 3.4, P.lich, P.lichS, P.lichH); d.sell(9, 4, 4, 3.4, P.lichH, P.lich); d.sell(7, 7, 4, 2.6, P.lich, P.lichS); });
+    SP.gift = icon(['.y..y.', '..yy..', 'rrrrrr', 'rrYrrr', 'yyyyyy', 'rrYrrr', 'rrYrrr']);
+    SP.match = icon(['.o.', 'oyo', '.y.', '.b.', '.b.', '.b.']);
+    SP.heart = icon(['.m.m.', 'mmmmm', 'mmmmm', '.mmm.', '..m..']);
+    SP.deerIcon = icon(['b...b', '.bbb.', '.kbb.', 'mbbb.', '..bb.']);
+    SP.hoseIcon = icon(['.uuu..', 'u...u.', 'u....u', '.....u', '....uu']);
+    SP.cross = icon(['..m..', '..m..', 'mmmmm', '..m..', '..m..']);
+    SP.cannonIcon = icon(['.....ww', '...wwW.', '.wwwW..', 'wwwW...', 'bbbb...', 'b..b...']);
+  }
+
+  // malé číslice 3×5 pro lištu
+  const DIG = {
+    '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001',
+    '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111'
+  };
+  function digits(g, str, x, y, col, sc) {
+    sc = sc || 1;
+    g.fillStyle = col;
+    for (const ch of String(str)) {
+      const p = DIG[ch];
+      if (p) for (let i = 0; i < 15; i++) if (p[i] === '1') g.fillRect(x + (i % 3) * sc, y + Math.floor(i / 3) * sc, sc, sc);
+      x += 4 * sc;
+    }
+    return x;
+  }
+
+  // =====================================================================
+  //  ROZMÍSTĚNÍ SCÉNY (logické pixely 768 × 512)
+  // =====================================================================
+  const W = 768, H = 512;
+  const COLS = 5, FLOORS = 8;
+  const BX = 284, CW = 64;          // levý okraj budovy, šířka sloupce
+  const FY0 = 100, FH = 44;         // horní okraj nejvyššího patra, výška patra
+  const STREET_TOP = FY0 + FLOORS * FH;   // 452
+  const FEET = 494;                       // chodník – úroveň nohou
+  const floorTop = f => FY0 + (FLOORS - 1 - f) * FH;
+  const colX = c => BX + c * CW;
+  const SLOTS = [
+    { x: 54, kind: 'hydrant' }, { x: 84, kind: 'path' }, { x: 112, kind: 'cannon' }, { x: 219, kind: 'flowers' },
+    { x: 316, kind: 'col', col: 0 }, { x: 380, kind: 'col', col: 1 }, { x: 444, kind: 'col', col: 2 }, { x: 508, kind: 'col', col: 3 }, { x: 572, kind: 'col', col: 4 },
+    { x: 668, kind: 'deer' }, { x: 734, kind: 'lichen' }
+  ];
+  const MANHOLE_X = 262;                  // kanál s mříží u paty nemocnice
+  const slotOfCol = c => 4 + c;
+  const HYD_OUT = [38, 475];              // vývod hydrantu (sem se zapojuje hadice)
+  const PUMP_X = 616;                     // levý okraj pumpy
+
+  // =====================================================================
+  //  LEVELY – 1. level je schválně snadný
+  // =====================================================================
+  const LEVELS = [
+    // sirky, skupina (kolik jich vyleze naráz), max. naráz na ulici, interval, růst ohně (s), šíření (s), únava soba (s), sabotáže, rychlost skřítka, úbytek zdraví
+    { m: 8, grp: 1, e: 1, iv: 7.5, grow: 16, spread: 8, decay: 95, sab: 0, sp: 20, drain: 0.24 },
+    { m: 11, grp: 1, e: 2, iv: 6.2, grow: 15, spread: 7.5, decay: 90, sab: 1, sp: 22, drain: 0.27 },
+    { m: 16, grp: 2, e: 2, iv: 7.4, grow: 14, spread: 7, decay: 85, sab: 1, sp: 24, drain: 0.3 },
+    { m: 18, grp: 2, e: 3, iv: 6.8, grow: 13, spread: 6.6, decay: 80, sab: 2, sp: 26, drain: 0.33 },
+    { m: 21, grp: 2, e: 4, iv: 6.2, grow: 12.5, spread: 6.2, decay: 75, sab: 2, sp: 28, drain: 0.36 },
+    { m: 24, grp: 3, e: 3, iv: 7.0, grow: 12, spread: 5.8, decay: 70, sab: 3, sp: 31, drain: 0.39 },
+    { m: 27, grp: 3, e: 4, iv: 6.4, grow: 11.5, spread: 5.5, decay: 65, sab: 3, sp: 34, drain: 0.42 },
+    { m: 30, grp: 3, e: 5, iv: 5.9, grow: 11, spread: 5.2, decay: 60, sab: 4, sp: 37, drain: 0.45 },
+    { m: 33, grp: 3, e: 6, iv: 5.4, grow: 10.5, spread: 4.9, decay: 56, sab: 4, sp: 40, drain: 0.48 },
+    { m: 36, grp: 3, e: 6, iv: 5.0, grow: 10, spread: 4.6, decay: 52, sab: 5, sp: 43, drain: 0.51 }
+  ];
+  function levelCfg(n) {
+    if (n <= LEVELS.length) return LEVELS[n - 1];
+    const L = LEVELS[LEVELS.length - 1], k = n - LEVELS.length;
+    return { m: L.m + 3 * k, grp: 3, e: 6, iv: Math.max(2.4, L.iv - 0.15 * k), grow: Math.max(6, L.grow - 0.3 * k), spread: Math.max(3, L.spread - 0.15 * k),
+      decay: Math.max(32, L.decay - 2 * k), sab: L.sab + Math.floor(k / 2), sp: Math.min(54, L.sp + k), drain: L.drain + 0.025 * k };
+  }
+  const NURSE_SEC = 40, CANNON_COST = 15, NURSE_COST = 50, CALM_SEC = 3.2;
+  const MAX_LEVEL = 20;
+  const ZK_COST = 20, ZOO_F = 1, ZOO_X = 250, KP_X = 724;
+  const zooY = () => floorTop(ZOO_F) + FH - 4;
+  const FM_COST = 20, FM_SEC = 60, FB_F = 1, FB_X = 645, FM_X = 66;
+  const fbY = () => floorTop(FB_F) + FH - 4;
+  const LICHEN_COST = 15, LICHEN_MAX = 3, DIAL_SEC = 3.8, FLOWER_COST = 10, FLOWER_BOOST = 1.5;
+  const ARCH_LEVEL = 5, ARCH_SLOW = 0.7;
+  // sprinklery: od levelu 4, plná nádrž za 120 s, spustit od 50 %, kapacita ≈ 7 plně rozhořelých oken (≈2 patra)
+  const SPK_LEVEL = 4, SPK_FILL = 120, SPK_MIN = 0.5, SPK_COST = 20, SPK_CAP = 700, SPK_HEAL = 6;
+  const SPK_F = 5, SPK_X = 630;
+  const spkY = () => floorTop(SPK_F) + FH - 4;
+  const LOW_FLOOR_MIN = 25;
+  const SPK_RATE_K = 0.5;
+  const WATER = 170;                   // síla vody za sekundu při plném tlaku
+
+  // =====================================================================
+  //  STAV HRY
+  // =====================================================================
+  const G = { state: 'MENU', t: 0 };
+  let cfg = LEVELS[0];
+  function newCells() {
+    const a = [];
+    for (let f = 0; f < FLOORS; f++) { a.push([]); for (let c = 0; c < COLS; c++) a[f].push({ heat: 0, spr: 0, max: 0, patient: f >= 2 && (c * 7 + f * 3) % 4 !== 0 }); }
+    return a;
+  }
+  const fireLevel = h => h <= 0 ? 0 : h < 34 ? 1 : h < 67 ? 2 : 3;
+
+  function startGame() {
+    G.fin = null;
+    G.level = 1; G.score = 0; G.gifts = 0; G.lichen = LICHEN_MAX; G.tank = 0; G.health = 100;
+    G.flags = {};
+    startLevel();
+  }
+  function startLevel() {
+    cfg = levelCfg(G.level);
+    G.cells = newCells();
+    G.elves = []; G.parts = []; G.flyers = [];
+    G.pump = 1; G.hoseOn = true; G.nurseT = 0; G.nurseCall = null; G.fireman = null; G.keeper = null; G.nurseBoost = false; G.nurseMax = NURSE_SEC; G.spk = null; G.lever = 0;
+    G.matches = cfg.m; G.spawnT = 3.5; G.calmT = 0;
+    G.sabPlan = [];
+    for (let i = 0; i < cfg.sab; i++) G.sabPlan.push(Math.round(cfg.m * (1 - (i + 1) / (cfg.sab + 1))));
+    // lučištníci od 5. levelu: L5 1, L6 2 … max 8
+    const na = G.level < ARCH_LEVEL ? 0 : Math.min(8, G.level - 4);
+    G.archPlan = [];
+    for (let i = 0; i < na; i++) G.archPlan.push(Math.round(cfg.m * (1 - (i + 0.6) / (na + 0.2))));
+    G.arrows = [];
+    G.cannon = null; G.clearT = 0; G.tiredWarn = false; G.sleepWarn = false; G.highWarnT = 0;
+    const keepFl = G.santa && G.santa.flowers;
+    G.santa = { mode: 'street', slot: slotOfCol(2), col: 2, floor: 0, mt: 0, md: 0, fx: 0, fy: 0, carrying: false, flowers: !!keepFl, busy: 0, busyKind: '', face: 1, walk: 0, spraying: false };
+    placeSanta();
+    G.state = 'PLAYING';
+    banner(TXT.levelStart(G.level, cfg.m), 2600, true);
+    mxPlay(LEVEL_TRACKS[(G.level - 1) % LEVEL_TRACKS.length]);
+  }
+
+  // =====================================================================
+  //  SANTA – pohyb po fasádě a po ulici
+  // =====================================================================
+  function santaTarget(s) {
+    if (s.mode === 'facade') return [colX(s.col) + 12, floorTop(s.floor) + FH - 5];
+    if (s.mode === 'booth') return [BOOTH_X, boothY()];
+    if (s.mode === 'spk') return [SPK_X, spkY()];
+    if (s.mode === 'fire') return [FB_X, fbY()];
+    if (s.mode === 'zoo') return [ZOO_X, zooY()];
+    return [SLOTS[s.slot].x, FEET];
+  }
+  function placeSanta() { const s = G.santa; [s.x, s.y] = santaTarget(s); }
+  function tryMove(dx, dy) {
+    const s = G.santa;
+    if (s.mt > 0 || s.busy > 0) return false;
+    const old = santaTarget(s);
+    let dur = 0;
+    if (s.mode === 'facade' && dx > 0 && s.col === COLS - 1 && s.floor === BOOTH_F) { s.mode = 'booth'; s.face = 1; dur = 0.26; }
+    else if (s.mode === 'facade' && dx > 0 && s.col === COLS - 1 && s.floor === SPK_F) { s.mode = 'spk'; s.face = 1; dur = 0.22; }
+    else if (s.mode === 'booth') { if (dx < 0) { s.mode = 'facade'; s.col = COLS - 1; s.floor = BOOTH_F; s.face = -1; dur = 0.26; } }
+    else if (s.mode === 'facade' && dx < 0 && s.col === 0 && s.floor === ZOO_F) { s.mode = 'zoo'; s.face = -1; dur = 0.22; if (!G.flags.zkTip) { G.flags.zkTip = 1; banner(TXT.zkTip, 3000); } }
+    else if (s.mode === 'zoo') { if (dx > 0) { s.mode = 'facade'; s.col = 0; s.floor = ZOO_F; s.face = 1; dur = 0.22; } }
+    else if (s.mode === 'facade' && dx > 0 && s.col === COLS - 1 && s.floor === FB_F) { s.mode = 'fire'; s.face = 1; dur = 0.22; if (!G.flags.fbTip) { G.flags.fbTip = 1; banner(TXT.fbTip, 3000); } }
+    else if (s.mode === 'fire') { if (dx < 0) { s.mode = 'facade'; s.col = COLS - 1; s.floor = FB_F; s.face = -1; dur = 0.22; } }
+    else if (s.mode === 'spk') { if (dx < 0) { s.mode = 'facade'; s.col = COLS - 1; s.floor = SPK_F; s.face = -1; dur = 0.22; } }
+    else if (s.mode === 'facade') {
+      if (dy < 0 && s.floor < FLOORS - 1) { s.floor++; dur = 0.17; }
+      else if (dy > 0) {
+        if (s.floor > 0) { s.floor--; dur = 0.17; }
+        else { s.mode = 'street'; s.slot = slotOfCol(s.col); dur = 0.18; }
+      } else if (dx && s.col + dx >= 0 && s.col + dx < COLS) { s.col += dx; s.face = dx; dur = 0.13; }
+    } else {
+      if (dx && s.slot + dx >= 0 && s.slot + dx < SLOTS.length) { s.slot += dx; s.face = dx; dur = 0.15; }
+      else if (dy < 0 && SLOTS[s.slot].kind === 'col') {
+        if (s.carrying) { return false; }   // s lišejníkem v ruce na plošinu nejde
+        s.mode = 'facade'; s.col = SLOTS[s.slot].col; s.floor = 0; dur = 0.18;
+      }
+    }
+    if (!dur) return false;
+    s.fx = old[0]; s.fy = old[1]; s.md = dur; s.mt = dur;
+    if (s.mode === 'facade') SFX.lift(); else SFX.step();
+    return true;
+  }
+  function santaUpdate(dt) {
+    const s = G.santa;
+    if (s.mt > 0) {
+      s.mt -= dt; s.walk += dt;
+      const f = 1 - Math.max(0, s.mt) / s.md;
+      const [tx, ty] = santaTarget(s);
+      s.x = s.fx + (tx - s.fx) * f; s.y = s.fy + (ty - s.fy) * f;
+      if (s.mt <= 0) { s.mt = 0; placeSanta(); }
+    }
+    if (s.busy > 0) {
+      s.busy -= dt;
+      if (s.busy <= 0) {
+        s.busy = 0;
+        if (s.busyKind === 'fix') { G.hoseOn = true; SFX.fix(); banner(TXT.hoseOn, 1800); addGifts(5, s.x, s.y - 30); }
+        if (s.busyKind === 'pick') { s.carrying = true; G.lichen = Math.max(0, G.lichen - 1); SFX.pick(); banner(TXT.picked, 2000); }
+        if (s.busyKind === 'feed') { s.carrying = false; G.pump = 1; G.tiredWarn = false; G.sleepWarn = false; SFX.munch(); banner(TXT.fed, 2000); }
+        s.busyKind = '';
+      }
+    }
+    // automatické akce na ulici
+    if (s.mode === 'street' && s.mt === 0 && s.busy === 0) {
+      const k = SLOTS[s.slot].kind;
+      if (k === 'hydrant' && !G.hoseOn) { s.busy = 1.1; s.busyKind = 'fix'; }
+      else if (k === 'lichen' && !s.carrying && G.lichen > 0) { s.busy = 0.35; s.busyKind = 'pick'; }
+      else if (k === 'lichen' && !s.carrying && !s.feedHint) { s.feedHint = true; banner(TXT.lichenEmpty, 2800); }
+      else if (k === 'flowers' && !G.flags.flowerTip) { G.flags.flowerTip = 1; banner(TXT.flowerTip, 2800); }
+      else if (k === 'deer' && s.carrying) { s.busy = 0.7; s.busyKind = 'feed'; }
+    }
+    if (s.mode !== 'street' || SLOTS[s.slot].kind !== 'lichen') s.feedHint = false;
+    // stříkání
+    s.spraying = s.mode === 'facade' && s.mt === 0 && input.action && G.state === 'PLAYING';
+    const p = pressure();
+    sprayHiss(s.spraying && p > 0, p);
+    if (s.spraying && p > 0) {
+      const cell = G.cells[s.floor][s.col];
+      if (cell.heat > 0) {
+        cell.heat -= WATER * p * dt;
+        if (cell.heat <= 0) extinguish(s.floor, s.col);
+      }
+      if (Math.random() < dt * 30) G.parts.push({ x: colX(s.col) + 28 + Math.random() * 24, y: floorTop(s.floor) + 10 + Math.random() * 16, vx: (Math.random() - 0.3) * 40, vy: -20 - Math.random() * 40, life: 0.5, t: 0, col: cell.heat > 0 ? '#cfd8e6' : '#a8dcff', s: 3 });
+    }
+  }
+  // fáze soba: 0 čilý, 1 zavřené oči, 2 klesá hlava, 3 spí
+  function pumpStage() { const p = G.pump === undefined ? 1 : G.pump; return p > 0.55 ? 0 : p > 0.3 ? 1 : p > 0.1 ? 2 : 3; }
+  const STAGE_P = [1, 0.55, 0.28, 0.08];      // tlak vody (síla hašení)
+  const STAGE_BUB = [95, 50, 24, 7];          // rychlost bublinek v hadicích (px/s)
+  function pressure() { return G.hoseOn ? STAGE_P[pumpStage()] : 0; }
+  function flowSpeed() { return G.hoseOn ? STAGE_BUB[pumpStage()] : 0; }
+  let bubOff = 0;
+
+  function extinguish(f, c) {
+    const cell = G.cells[f][c];
+    const big = cell.max;
+    cell.heat = 0; cell.spr = 0; cell.max = 0;
+    G.score += 50 + 50 * big + 25 * f;
+    SFX.out(big >= 3);
+    const x = colX(c) + 40, y = floorTop(f) + 16;
+    addGifts(1 + Math.floor(f / 3), x, y);
+    for (let i = 0; i < 12; i++) G.parts.push({ x: x + Math.random() * 14 - 7, y, vx: (Math.random() - 0.5) * 32, vy: -30 - Math.random() * 40, life: 0.9, t: 0, col: i % 3 ? '#dfe6ef' : '#ffffff', s: 5 });
+  }
+
+  // =====================================================================
+  //  OHEŇ
+  // =====================================================================
+  function ignite(f, c, h) {
+    const cell = G.cells[f][c];
+    if (cell.heat > 0) { cell.heat = Math.min(100, cell.heat + 25); return; }
+    cell.heat = h || 18; cell.spr = 0; cell.max = fireLevel(cell.heat);
+  }
+  function fireUpdate(dt) {
+    const s = G.santa;
+    for (let f = 0; f < FLOORS; f++) for (let c = 0; c < COLS; c++) {
+      const cell = G.cells[f][c];
+      if (cell.heat <= 0) continue;
+      const sprayed = (s.spraying && pressure() > 0 && s.floor === f && s.col === c) || (G.spk && G.spk.floor === f);
+      if (!sprayed) {
+        const before = fireLevel(cell.heat);
+        cell.heat = Math.min(100, cell.heat + 100 / cfg.grow * dt);
+        const after = fireLevel(cell.heat);
+        if (after > before) SFX.grow();
+        cell.max = Math.max(cell.max, after);
+        if (cell.heat >= 100) {
+          cell.spr += dt;
+          if (cell.spr >= cfg.spread && f < FLOORS - 1) {
+            cell.spr = 0;
+            if (G.cells[f + 1][c].heat <= 0) { ignite(f + 1, c, 20); SFX.spread(); }
+          }
+        }
+      }
+      if (fireLevel(cell.heat) >= 2 && Math.random() < dt * 3) {
+        G.parts.push({ x: colX(c) + 24 + Math.random() * 28, y: floorTop(f) + 2, vx: (Math.random() - 0.5) * 12, vy: -24 - Math.random() * 16, life: 1.4, t: 0, col: Math.random() < 0.5 ? '#4a4f5e' : '#6b7080', s: 5 });
+      }
+    }
+  }
+  function burningCount() { let n = 0; for (const row of G.cells) for (const c of row) if (c.heat > 0) n++; return n; }
+
+  // =====================================================================
+  //  SKŘÍTCI
+  // =====================================================================
+  function spawnElf(kind, delay) {
+    let target, col = -1;
+    if (kind === 'sab') target = HYD_OUT[0] + 22;
+    else if (kind === 'arch') target = 300 + Math.random() * 300;
+    else {
+      const free = [0, 1, 2, 3, 4].filter(c => G.cells[0][c].heat <= 0 && !G.elves.some(e => e.col === c && e.state !== 'dead'));
+      const pool = free.length ? free : [0, 1, 2, 3, 4];
+      col = pool[Math.floor(Math.random() * pool.length)];
+      target = SLOTS[slotOfCol(col)].x + 16;
+    }
+    G.elves.push({ kind, col, x: MANHOLE_X, target, state: 'emerge', t: -(delay || 0), face: target > MANHOLE_X ? 1 : -1 });
+  }
+  function elvesUpdate(dt) {
+    if (G.calmT > 0) G.calmT -= dt;
+    // nový skřítek se sirkou
+    G.spawnT -= dt;
+    const active = G.elves.filter(e => e.kind === 'fire' && (e.state === 'emerge' || e.state === 'walk' || e.state === 'act')).length;
+    const grp = cfg.grp || 1;
+    if (G.spawnT <= 0 && G.calmT <= 0 && G.matches > 0 && active + grp <= Math.max(cfg.e, grp)) {
+      const n = Math.min(grp, G.matches);
+      for (let i = 0; i < n; i++) { G.matches--; spawnElf('fire', i * 0.45); }
+      G.spawnT = cfg.iv * (0.75 + Math.random() * 0.5);
+    }
+    // sabotáž hydrantu
+    if (G.sabPlan.length && G.matches <= G.sabPlan[0] && G.hoseOn && G.calmT <= 0 && !G.elves.some(e => e.kind === 'sab' && e.state !== 'gone' && e.state !== 'dead')) {
+      G.sabPlan.shift();
+      spawnElf('sab');
+    }
+    // lučištník
+    const archers = G.elves.filter(e => e.kind === 'arch').length;
+    if (G.archPlan.length && G.matches <= G.archPlan[0] && G.calmT <= 0 && archers < 2) {
+      G.archPlan.shift();
+      spawnElf('arch');
+      if (!G.flags.archTip) { G.flags.archTip = 1; banner(TXT.archIntro, 3200); }
+    }
+    for (const e of G.elves) {
+      e.t += dt;
+      if (e.state === 'emerge') { if (e.t > 0.5) { e.state = 'walk'; e.t = 0; } }
+      else if (e.state === 'walk') {
+        const d = e.target - e.x;
+        e.face = d >= 0 ? 1 : -1;
+        const st = cfg.sp * 2 * (e.kind === 'arch' ? ARCH_SLOW : 1) * dt;
+        if (Math.abs(d) <= st) { e.x = e.target; e.state = 'act'; e.t = 0; if (e.kind === 'arch') SFX.draw(); }
+        else e.x += Math.sign(d) * st;
+      } else if (e.state === 'act') {
+        if (e.kind === 'fire' && e.t >= 0.9) {
+          ignite(0, e.col); SFX.light();
+          e.state = 'return'; e.t = 0; e.target = MANHOLE_X; e.kind = 'done';
+        } else if (e.kind === 'arch' && e.t >= 1.3) {
+          shootArrow(e);
+          e.state = 'return'; e.t = 0; e.target = MANHOLE_X; e.kind = 'adone';
+        } else if (e.kind === 'sab' && e.t >= 1.3) {
+          if (G.hoseOn) { G.hoseOn = false; SFX.unplug(); banner(TXT.hoseOff, 3200); }
+          e.state = 'return'; e.t = 0; e.target = MANHOLE_X; e.kind = 'done';
+        }
+      } else if (e.state === 'return') {
+        const d = e.target - e.x;
+        e.face = d >= 0 ? 1 : -1;
+        const st = cfg.sp * 2.4 * (e.kind === 'adone' ? ARCH_SLOW : 1) * dt;
+        if (Math.abs(d) <= st) { e.state = 'sink'; e.t = 0; }
+        else e.x += Math.sign(d) * st;
+      } else if (e.state === 'sink') { if (e.t > 0.45) e.state = 'gone'; }
+      else if (e.state === 'dead') { if (e.t > 1.4) e.state = 'gone'; }
+    }
+    G.elves = G.elves.filter(e => e.state !== 'gone');
+    // šípy v letu
+    for (const a of G.arrows) {
+      a.t += dt;
+      const k = a.t / a.dur;
+      if (k >= 1) { a.done = true; ignite(a.f, a.c, 18); SFX.light(); SFX.thunk(); continue; }
+      const p = arrowPos(a, k);
+      if (Math.random() < dt * 40) G.parts.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 10, vy: -10 - Math.random() * 10, life: 0.4, t: 0, col: Math.random() < 0.5 ? '#ffd23f' : '#ff7a1a', s: 2 });
+    }
+    G.arrows = G.arrows.filter(a => !a.done);
+  }
+  function arrowPos(a, k) {
+    return { x: a.x0 + (a.x1 - a.x0) * k, y: a.y0 + (a.y1 - a.y0) * k - Math.sin(Math.PI * k) * a.arc };
+  }
+  function shootArrow(e) {
+    // cíl: okno od 3. patra výš, nejraději nehořící a vysoko
+    const opts = [];
+    for (let f = 2; f < FLOORS; f++) for (let c = 0; c < COLS; c++) if (G.cells[f][c].heat <= 0) opts.push([f, c, 1 + (f - 2) * 0.3]);
+    if (!opts.length) for (let c = 0; c < COLS; c++) opts.push([7, c, 1]);
+    let r = Math.random() * opts.reduce((n, o) => n + o[2], 0), pick = opts[0];
+    for (const o of opts) { r -= o[2]; if (r <= 0) { pick = o; break; } }
+    const [f, c] = pick;
+    const x1 = colX(c) + 40, y1 = floorTop(f) + 22, x0 = e.x + 10 * e.face, y0 = FEET - 22;
+    G.arrows.push({ x0, y0, x1, y1, f, c, t: 0, dur: 0.9 + (FEET - y1) / 500, arc: 40 + Math.abs(x1 - x0) * 0.15 });
+    SFX.twang();
+  }
+
+  // =====================================================================
+  //  DĚLO, SESTRA, SOB, ZDRAVÍ
+  // =====================================================================
+  function fireCannon() {
+    if (G.cannon) return;
+    if (G.gifts < CANNON_COST) { SFX.deny(); banner(TXT.cannonNeed, 1400); return; }
+    G.gifts -= CANNON_COST;
+    G.cannon = { t: 0, done: false };
+    SFX.boom();
+  }
+  function cannonUpdate(dt) {
+    const c = G.cannon;
+    if (!c) return;
+    c.t += dt;
+    if (c.t >= 0.6 && !c.done) {
+      c.done = true;
+      SFX.burst();
+      let n = 0;
+      for (const e of G.elves) if (e.state !== 'gone' && e.state !== 'dead' && e.state !== 'sink' && !(e.state === 'emerge' && e.t < 0)) { e.state = 'dead'; e.t = 0; G.score += 100; n++; addGifts(1, e.x, FEET - 30); }
+      if (n) setTimeout(() => banner(TXT.cannonBonus(n), 2000), 300);
+      setTimeout(() => SFX.elfHit(), 200);
+      G.calmT = CALM_SEC;
+      G.spawnT = Math.max(G.spawnT, CALM_SEC);
+      for (let i = 0; i < 160; i++) G.parts.push({ x: 20 + Math.random() * 720, y: 330 + Math.random() * 70, vx: (Math.random() - 0.5) * 60, vy: 40 + Math.random() * 140, life: 1.3, t: 0, col: Math.random() < 0.7 ? '#ffffff' : '#cfe6ff', s: 3 + (Math.random() * 3 | 0), floor: FEET + 3 });
+    }
+    if (c.t > 1.6) G.cannon = null;
+  }
+  function callNurse() {
+    if (G.state !== 'PLAYING') return;
+    const s = G.santa;
+    if (s.mode !== 'booth' || s.mt > 0) { banner(TXT.nurseBooth, 2600); return; }
+    if (s.busy > 0) return;
+    if (G.nurseT > 0 || G.nurseCall) { SFX.deny(); banner(TXT.nurseBusy, 1600); return; }
+    if (G.gifts < NURSE_COST) { SFX.deny(); banner(TXT.nurseNeed, 1400); return; }
+    G.gifts -= NURSE_COST;
+    G.nurseCall = { ph: 'dial', t: 0 }; G.nurseBoost = false;
+    s.busy = DIAL_SEC; s.busyKind = 'dial';
+    SFX.dial();
+  }
+  function nurseCallUpdate(dt) {
+    const nc = G.nurseCall;
+    if (!nc) return;
+    nc.t += dt;
+    if (nc.ph === 'dial' && nc.t >= DIAL_SEC) { nc.ph = 'drive'; nc.t = 0; SFX.siren(); banner(TXT.ambArrive, 2000); }
+    else if (nc.ph === 'drive' && nc.t >= 2.2) { nc.ph = 'walk'; nc.t = 0; SFX.vanDoor(); }
+    else if (nc.ph === 'walk' && nc.t >= 1.3) {
+      const s = G.santa;
+      if (s.flowers && s.mode === 'street' && s.mt === 0 && Math.abs(s.x - DOOR_X) <= 40) { nc.ph = 'gift'; nc.t = 0; s.face = s.x < DOOR_X ? 1 : -1; SFX.aww(); }
+      else { nc.ph = 'enter'; nc.t = 0; SFX.chime(); }
+    }
+    else if (nc.ph === 'gift') {
+      if (nc.t >= 0.5 && G.santa.flowers) {
+        G.santa.flowers = false; nc.fl = true; G.nurseBoost = true; banner(TXT.flowerThanks, 2600);
+        for (let i = 0; i < 10; i++) G.parts.push({ x: DOOR_X + Math.random() * 20 - 10, y: FEET - 40, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 25, life: 1.2, t: 0, col: i % 2 ? '#ff5fa8' : '#ff3b5c', s: 3 });
+      }
+      if (nc.t >= 1.5) { nc.ph = 'enter'; nc.t = 0; SFX.chime(); }
+    }
+    else if (nc.ph === 'enter' && nc.t >= 0.8) {
+      nc.ph = 'leave'; nc.t = 0;
+      G.nurseMax = NURSE_SEC * (G.nurseBoost ? FLOWER_BOOST : 1); G.nurseT = G.nurseMax;
+      SFX.nurse(); banner(TXT.nurseOn, 2200);
+    }
+    else if (nc.ph === 'leave' && nc.t >= 1.8) G.nurseCall = null;
+  }
+  function addGifts(n, x, y) {
+    G.gifts += n;
+    for (let i = 0; i < Math.min(n, 5); i++) G.flyers.push({ x: x + (i - 2) * 6, y: y - i * 3, t: -i * 0.08 });
+    setTimeout(() => SFX.gift(), 120);
+    if (G.gifts >= CANNON_COST && !G.flags.cannonTip) { G.flags.cannonTip = 1; banner(TXT.cannonReady, 3200); }
+    if (G.gifts >= NURSE_COST && !G.flags.nurseTip) { G.flags.nurseTip = 1; banner(TXT.nurseReady, 3000); }
+  }
+  function startSprinklers() {
+    if (G.state !== 'PLAYING') return;
+    const s = G.santa;
+    if (s.mode !== 'spk' || s.mt > 0) return;
+    if (G.level < SPK_LEVEL) { SFX.deny(); banner(TXT.spkLocked, 1800); return; }
+    if (G.spk) { banner(TXT.spkBusy, 1400); return; }
+    if (G.tank < SPK_MIN) { SFX.deny(); banner(TXT.spkLow, 1800); return; }
+    if (G.gifts < SPK_COST) { SFX.deny(); banner(TXT.spkNeed, 1400); return; }
+    const burning = [];
+    for (let f = FLOORS - 1; f >= 0; f--) for (let c = 0; c < COLS; c++) if (G.cells[f][c].heat > 0) burning.push([f, c]);
+    if (!burning.length) { banner(TXT.spkNothing, 1600); return; }
+    const targets = burning.slice(0, Math.ceil(burning.length / 2));
+    G.gifts -= SPK_COST;
+    G.spk = { t: 0, floor: -1, targets, start: G.tank, total: targets.reduce((n, [f, c]) => n + G.cells[f][c].heat, 0), removed: 0 };
+    G.lever = 1;
+    s.busy = 0.5; s.busyKind = 'lever';
+    SFX.lever(); setTimeout(() => SFX.spkOn(), 250);
+    banner(TXT.spkOn, 2200);
+  }
+  function sprinklerUpdate(dt) {
+    if (G.level >= SPK_LEVEL && !G.spk) {
+      const before = G.tank;
+      G.tank = Math.min(1, G.tank + dt / SPK_FILL);
+      if (before < SPK_MIN && G.tank >= SPK_MIN && !G.flags.spkTip) { G.flags.spkTip = 1; banner(TXT.spkReady, 3200); }
+    }
+    if (!G.spk) { G.lever = Math.max(0, G.lever - dt * 2); return; }
+    G.lever = 1;
+    G.spk.t += dt;
+    const left = G.spk.targets.filter(([f, c]) => G.cells[f][c].heat > 0);
+    if (!left.length || G.spk.t > 30) { G.tank = Math.max(0, G.spk.start - SPK_MIN); G.spk = null; banner(TXT.spkDone, 1800); SFX.spkOff(); return; }
+    const tf = Math.max(...left.map(([f]) => f));
+    G.spk.floor = tf;
+    for (const [f, c] of left) {
+      if (f !== tf) continue;
+      const cell = G.cells[f][c];
+      const d = Math.min(cell.heat, WATER * SPK_RATE_K * dt);
+      cell.heat -= d; G.spk.removed += d;
+      if (cell.heat <= 0.01) {
+        cell.heat = 0; cell.spr = 0; cell.max = 0; G.score += 25;
+        SFX.out(false);
+        for (let i = 0; i < 8; i++) G.parts.push({ x: colX(c) + 40 + Math.random() * 14 - 7, y: floorTop(f) + 16, vx: (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 30, life: 0.8, t: 0, col: '#dfe6ef', s: 4 });
+      }
+    }
+    G.tank = Math.max(0, G.spk.start - SPK_MIN * Math.min(1, G.spk.removed / Math.max(1, G.spk.total)));
+  }
+  function callKeeper() {
+    if (G.state !== 'PLAYING') return;
+    const s = G.santa;
+    if (s.busy > 0) return;
+    if (G.keeper) { banner(TXT.zkBusy, 1400); return; }
+    if (G.gifts < ZK_COST) { SFX.deny(); banner(TXT.zkNeed, 1400); return; }
+    G.gifts -= ZK_COST;
+    G.keeper = { ph: 'run', t: 0, x: W + 24, broke: false };
+    s.busy = 0.8; s.busyKind = 'alarm';
+    SFX.whistle(); banner(TXT.zkCalled, 2600);
+  }
+  function keeperUpdate(dt) {
+    const k = G.keeper;
+    if (!k) return;
+    k.t += dt;
+    if (k.ph === 'run') { k.x -= 120 * dt; if (k.x <= KP_X) { k.x = KP_X; k.ph = 'stay'; k.t = 0; } return; }
+    if (k.ph === 'feed') {
+      if (k.t >= 1.0) { G.pump = 1; G.tiredWarn = false; G.sleepWarn = false; SFX.munch(); k.ph = 'stay'; k.t = 0; }
+      return;
+    }
+    if (G.pump < 0.6) {
+      if (G.lichen <= 0) {
+        if (G.gifts >= LICHEN_COST) { G.gifts -= LICHEN_COST; G.lichen = LICHEN_MAX; SFX.kaching(); banner(TXT.zkBought, 1800); k.broke = false; }
+        else { if (!k.broke) { k.broke = true; SFX.deny(); banner(TXT.zkBroke, 2600); } return; }
+      }
+      G.lichen--; k.ph = 'feed'; k.t = 0;
+    }
+  }
+  function drawKeeper(t) {
+    const k = G.keeper;
+    if (!k) return;
+    const img = k.ph === 'run' ? [SP.kp1L, SP.kp2L][Math.floor(k.t * 10) % 2] : SP.kp0L;
+    g.drawImage(img, Math.round(k.x - 12), FEET - 39 + (k.ph === 'feed' ? Math.round(Math.sin(t * 20)) : 0));
+    if (k.ph === 'feed') {
+      // lišejník letí obloukem ze krmelce sobovi do tlamy
+      const p = Math.min(1, k.t / 0.8), x = k.x - 10 + (636 - (k.x - 10)) * p, y = FEET - 26 + (FEET - 44 - (FEET - 26)) * p - Math.sin(Math.PI * p) * 18;
+      if (p < 1) g.drawImage(SP.lichen, Math.round(x - 7), Math.round(y - 5));
+    }
+  }
+  function callFireman() {
+    if (G.state !== 'PLAYING') return;
+    const s = G.santa;
+    if (s.busy > 0) return;
+    if (G.fireman) { banner(TXT.fmBusy, 1400); return; }
+    if (G.gifts < FM_COST) { SFX.deny(); banner(TXT.fmNeed, 1400); return; }
+    G.gifts -= FM_COST;
+    G.fireman = { ph: 'run', t: 0, x: -24, time: FM_SEC };
+    s.busy = 0.8; s.busyKind = 'alarm';
+    SFX.bell(); banner(TXT.fmCalled, 2400);
+  }
+  function firemanUpdate(dt) {
+    const m = G.fireman;
+    if (!m) return;
+    m.t += dt;
+    if (m.ph === 'run') { m.x += 130 * dt; if (m.x >= FM_X) { m.x = FM_X; m.ph = 'stay'; m.t = 0; } return; }
+    if (m.ph === 'leave') { m.x -= 130 * dt; if (m.x < -30) G.fireman = null; return; }
+    m.time -= dt;
+    if (m.ph === 'stay' && !G.hoseOn) { m.ph = 'fix'; m.t = 0; }
+    if (m.ph === 'fix' && m.t >= 0.9) { if (!G.hoseOn) { G.hoseOn = true; SFX.fix(); banner(TXT.fmFixed, 1500); } m.ph = 'stay'; m.t = 0; }
+    if (m.time <= 0 && m.ph === 'stay') { m.ph = 'leave'; m.t = 0; banner(TXT.fmLeave, 1500); }
+  }
+  function drawFireman(t) {
+    const m = G.fireman;
+    if (!m) return;
+    let img;
+    if (m.ph === 'run') img = [SP.fm1, SP.fm2][Math.floor(m.t * 10) % 2];
+    else if (m.ph === 'leave') img = [SP.fm1L, SP.fm2L][Math.floor(m.t * 10) % 2];
+    else img = SP.fm0L;
+    const bob = m.ph === 'fix' ? Math.round(Math.sin(t * 25)) : 0;
+    g.drawImage(img, Math.round(m.x - 12), FEET - 39 + bob);
+    if (m.ph === 'fix') { const a = Math.sin(t * 25) * 3; R(m.x - 20, FEET - 22 + a, 10, 3, '#9aa6b8'); if (Math.floor(t * 8) % 2) R(m.x - 24, FEET - 26, 3, 3, '#ffd23f'); }
+    if (m.ph === 'stay' || m.ph === 'fix') {
+      const w = 22; R(m.x - w / 2, FEET - 46, w, 4, '#3a2a2a'); R(m.x - w / 2 + 1, FEET - 45, (w - 2) * Math.max(0, m.time) / FM_SEC, 2, '#ffd23f');
+    }
+  }
+  function buyFlowers() {
+    const s = G.santa;
+    if (s.flowers) { banner(TXT.flowerHave, 1400); return; }
+    if (G.gifts < FLOWER_COST) { SFX.deny(); banner(TXT.flowerNeed, 1400); return; }
+    G.gifts -= FLOWER_COST; s.flowers = true;
+    SFX.kaching(); setTimeout(() => SFX.aww(), 200);
+    banner(TXT.flowerBought, 2600);
+  }
+  function buyLichen() {
+    if (G.gifts < LICHEN_COST) { SFX.deny(); banner(TXT.lichenNeed, 1400); return; }
+    G.gifts -= LICHEN_COST; G.lichen = LICHEN_MAX;
+    SFX.kaching(); banner(TXT.lichenBought, 1600);
+  }
+  function careUpdate(dt) {
+    // sob
+    G.pump = Math.max(0, G.pump - dt / cfg.decay);
+    const stg = pumpStage();
+    if (stg >= 1 && !G.tiredWarn) { G.tiredWarn = true; SFX.tired(); banner(TXT.tired, 3200); }
+    if (stg === 3 && !G.sleepWarn) { G.sleepWarn = true; SFX.tired(); banner(TXT.asleep, 3000); }
+    if (stg === 3) { G.snoreT = (G.snoreT || 0) - dt; if (G.snoreT <= 0) { G.snoreT = 2.4; SFX.snore(); } } else G.snoreT = 0.6;
+    nurseCallUpdate(dt);
+    sprinklerUpdate(dt);
+    firemanUpdate(dt);
+    keeperUpdate(dt);
+    // sestra a pacienti
+    if (G.nurseT > 0) {
+      G.nurseT -= dt;
+      G.health = Math.min(100, G.health + 35 * (G.nurseBoost ? FLOWER_BOOST : 1) * dt);
+      if (G.nurseT <= 0) { G.nurseT = 0; G.nurseBoost = false; banner(TXT.nurseOff, 1500); }
+    } else if (!G.spk) {
+      // 3.–6. patro: pomalu a jen do 25 %, 7.–8. patro: rychle až do nuly
+      let low = 0, high = 0;
+      for (let f = 2; f < FLOORS; f++) for (let c = 0; c < COLS; c++) { const l = fireLevel(G.cells[f][c].heat); if (f >= 6) high += l; else low += l; }
+      const load = low + high;
+      if (low > 0 && G.health > LOW_FLOOR_MIN) G.health = Math.max(LOW_FLOOR_MIN, G.health - low * cfg.drain * 0.45 * dt);
+      if (high > 0) G.health -= high * cfg.drain * 1.3 * dt;
+      if (load > 0) {
+        G.highWarnT -= dt;
+        if (G.highWarnT <= 0) { G.highWarnT = 6; SFX.alarm(); if (!G.flags.highTip) { G.flags.highTip = 1; banner(TXT.fireHigh, 2200); } }
+      }
+    }
+    if (G.health <= 0) { G.health = 0; gameOver(); }
+  }
+
+  // =====================================================================
+  //  PRŮBĚH LEVELU
+  // =====================================================================
+  function levelCheck(dt) {
+    if (G.state === 'PLAYING') {
+      const fireElves = G.elves.some(e => e.kind === 'fire' || e.kind === 'arch');
+      if (G.matches <= 0 && !fireElves && !G.archPlan.length && !G.arrows.length && burningCount() === 0) {
+        G.state = 'CLEAR'; G.clearT = 0;
+        const bonus = Math.round(G.health) * 10 + G.level * 500;
+        G.score += bonus;
+        SFX.clear(); sprayHiss(false, 0);
+        banner(TXT.clear(G.level, bonus), 3000, true);
+      }
+    } else if (G.state === 'CLEAR') {
+      G.clearT += dt;
+      if (G.clearT > 3.4) { if (G.level >= MAX_LEVEL) startFinale(); else { G.level++; startLevel(); } }
+    }
+  }
+  // ---------- závěrečná oslava ----------
+  function startFinale() {
+    G.state = 'FINALE';
+    for (const row of G.cells) for (const c of row) { c.heat = 0; c.spr = 0; c.max = 0; }
+    G.elves = []; G.arrows = []; G.nurseCall = null; G.fireman = null; G.keeper = null; G.spk = null; G.nurseT = 0;
+    G.pump = 1; G.hoseOn = true; G.health = Math.max(G.health, 1);
+    const s = G.santa;
+    s.mode = 'street'; s.slot = slotOfCol(2); s.mt = 0; s.busy = 0; s.carrying = false; s.flowers = false; s.spraying = false; s.face = 1;
+    placeSanta();
+    sprayHiss(false, 0); releaseTouch();
+    G.fin = { t: 0, fw: [], nextFw: 2, caption: false, done: false,
+      cast: [
+        { who: 'fm', x: -24, tx: 318, start: 2.2 },
+        { who: 'nurse', x: DOOR_X, tx: 384, start: 2.8 },
+        { who: 'kp', x: W + 24, tx: 500, start: 2.4 }
+      ] };
+    if (MX.ok) mxPlay('vic'); else SFX.fanfare();
+  }
+  function finaleUpdate(dt) {
+    const F = G.fin;
+    F.t += dt;
+    for (const c of F.cast) {
+      if (F.t < c.start) continue;
+      const d = c.tx - c.x, st = 95 * dt;
+      c.walking = Math.abs(d) > 0.5;
+      c.x = Math.abs(d) <= st ? c.tx : c.x + Math.sign(d) * st;
+      c.face = Math.sign(d) || c.face || 1;
+    }
+    if (F.t >= F.nextFw && F.t < 22) {
+      F.nextFw = F.t + 0.45 + Math.random() * 0.45;
+      const side = Math.random();
+      const x = side < 0.6 ? 300 + Math.random() * 280 : side < 0.8 ? 20 + Math.random() * 90 : 680 + Math.random() * 70, y = side < 0.6 ? 34 + Math.random() * 30 : 60 + Math.random() * 120;
+      const pal = [['#ff3b5c', '#ffd0d8'], ['#ffd23f', '#fff6c8'], ['#5fd36f', '#d0ffd8'], ['#4fa3ff', '#d8ecff'], ['#ff5fa8', '#ffe0f0'], ['#b07af0', '#ecdcff']][Math.floor(Math.random() * 6)];
+      const n = 34;
+      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.random() * 0.2, v = 45 + Math.random() * 45; F.fw.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 1.2 + Math.random() * 0.5, c: pal[i % 2] }); }
+      SFX.firework();
+    }
+    for (const p of F.fw) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 38 * dt; p.vx *= 0.985; }
+    F.fw = F.fw.filter(p => p.t < p.life);
+    if (!F.caption && F.t >= 8) { F.caption = true; banner(TXT.finCaption, 5500, true); }
+    if (!F.done && F.t >= 16) { F.done = true; startCredits(); }
+  }
+  const finBow = () => { const F = G.fin; if (!F || F.t < 7) return 0; const k = (F.t - 7) % 2.2; return k < 0.7 ? 0.38 * Math.sin(Math.PI * k / 0.7) : 0; };
+  function drawDawn() {
+    const k = Math.min(1, G.fin.t / 3);
+    const gr = g.createLinearGradient(0, 0, 0, STREET_TOP);
+    gr.addColorStop(0, '#ff8a6a'); gr.addColorStop(0.55, '#ffc890'); gr.addColorStop(1, '#fff0c8');
+    g.globalAlpha = 0.62 * k; g.fillStyle = gr; g.fillRect(0, 0, W, STREET_TOP); g.globalAlpha = 1;
+  }
+  function drawFireworks() {
+    for (const p of G.fin.fw) {
+      const a = Math.max(0, 1 - p.t / p.life);
+      g.globalAlpha = a; g.fillStyle = p.c[p.t < 0.25 ? 1 : 0]; g.fillRect(p.x - 1, p.y - 1, 2.5, 2.5);
+      g.globalAlpha = a * 0.4; g.fillRect(p.x - p.vx * 0.04, p.y - p.vy * 0.04, 1.5, 1.5);
+    }
+    g.globalAlpha = 1;
+  }
+  // pacienti (pyžamo) a lékaři (bílý plášť) mávají ze všech oken
+  function drawWavers(t) {
+    const F = G.fin;
+    for (let f = 0; f < FLOORS; f++) for (let c = 0; c < COLS; c++) {
+      const delay = 0.4 + ((f * 7 + c * 3) % 10) * 0.12;
+      if (F.t < delay) continue;
+      const wx = colX(c) + 22, wy = floorTop(f) + 6, x = wx + 18, pat = G.cells[f][c].patient;
+      const body = pat ? '#e8f2ff' : '#ffffff';
+      R(x - 6, wy + 17, 12, 13, body);
+      if (pat) for (let i = 0; i < 12; i += 3) R(x - 6 + i, wy + 17, 1, 13, '#7fb4ff');
+      else { R(x - 1, wy + 17, 2, 13, '#c9d4e6'); R(x - 4, wy + 19, 2, 3, '#5fd36f'); }
+      pell(x, wy + 12, 4.2, 4.2, '#f7c49c');
+      R(x - 4, wy + 7, 8, 3, pat ? ['#6a3a14', '#e3954f', '#2a2a2a', '#c9d4e6'][(f + c) % 4] : '#3fae6a');
+      R(x - 2, wy + 11, 1, 1, '#120a18'); R(x + 1, wy + 11, 1, 1, '#120a18'); R(x - 1, wy + 14, 3, 1, '#c0303a');
+      const w = Math.sin(t * 9 + f * 1.3 + c * 0.8);
+      const hx = x + 9 + Math.round(w * 2.5), hy = wy + 6;
+      g.strokeStyle = body; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 5, wy + 19); g.lineTo(hx, hy + 2); g.stroke();
+      R(hx - 1.5, hy - 1, 3, 3, '#f7c49c');
+      if ((f + c) % 3 === 0) { const w2 = Math.sin(t * 9 + f + c + 1.5); g.beginPath(); g.moveTo(x - 5, wy + 19); g.lineTo(x - 9 + Math.round(w2 * 2.5), hy + 2); g.stroke(); R(x - 10.5 + Math.round(w2 * 2.5), hy - 1, 3, 3, '#f7c49c'); }
+    }
+  }
+  function drawBowing(img, x, ang) {
+    g.save(); g.translate(Math.round(x), FEET + 1); g.rotate(ang); g.drawImage(img, -Math.round(img.width / 2), -img.height); g.restore();
+  }
+  function drawCast(t) {
+    const F = G.fin, bow = finBow();
+    for (const c of F.cast) {
+      if (F.t < c.start) continue;
+      let img;
+      if (c.who === 'fm') img = c.walking ? [SP.fm1, SP.fm2][Math.floor(t * 10) % 2] : SP.fm0;
+      else if (c.who === 'kp') img = c.walking ? [SP.kp1L, SP.kp2L][Math.floor(t * 10) % 2] : SP.kp0L;
+      else img = c.walking ? [SP.nurseW1L, SP.nurseW2L][Math.floor(t * 8) % 2] : SP.nurse;
+      const face = c.who === 'kp' ? -1 : 1;
+      drawBowing(img, c.x, c.walking ? 0 : bow * face);
+    }
+  }
+  // ---------- titulky ----------
+  let crAnim = null;
+  function startCredits() {
+    G.state = 'CREDITS';
+    $('cr-congrats').textContent = TXT.crCongrats; $('cr-saved').textContent = TXT.crSaved;
+    $('cr-score').textContent = TXT.crScore(G.score); $('cr-skip').textContent = TXT.crSkip;
+    show('scr-credits');
+    const scr = $('scr-credits'), roll = $('cr-roll');
+    const vh = scr.clientHeight, rh = roll.scrollHeight;
+    if (crAnim) crAnim.cancel();
+    const dur = (vh + rh) / 42 * 1000;
+    if (roll.animate) { crAnim = roll.animate([{ transform: `translateY(${vh}px)` }, { transform: `translateY(${-rh}px)` }], { duration: dur, easing: 'linear', fill: 'forwards' }); crAnim.onfinish = finishCredits; }
+    else setTimeout(finishCredits, dur);
+  }
+  function finishCredits() {
+    if (G.state !== 'CREDITS') return;
+    if (crAnim) { crAnim.onfinish = null; crAnim.cancel(); crAnim = null; }
+    G.state = 'OVER';
+    showOver(true);
+  }
+  function gameOver() {
+    G.state = 'OVER'; sprayHiss(false, 0); mxPlay(null);
+    SFX.over();
+    setTimeout(showOver, 1400);
+  }
+
+  // =====================================================================
+  //  VYKRESLENÍ (768 × 512)
+  // =====================================================================
+  const cv = document.getElementById('game');
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const stars = Array.from({ length: 80 }, (_, i) => [(i * 97) % W, (i * 53) % 70 + 40, i % 3]);
+  const snow = Array.from({ length: 110 }, () => ({ x: Math.random() * W, y: Math.random() * H, v: 16 + Math.random() * 26, ph: Math.random() * 6, s: Math.random() < 0.25 ? 2 : 1 }));
+  const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  function pell(cx, cy, rx, ry, c) {
+    g.fillStyle = c;
+    for (let y = -ry; y < ry; y++) { const yy = y + 0.5, w = rx * Math.sqrt(Math.max(0, 1 - (yy / ry) * (yy / ry))); if (w >= 0.5) g.fillRect(Math.round(cx - w), Math.round(cy + y), Math.round(2 * w), 1); }
+  }
+
+  function drawSky(t) {
+    const bands = ['#0a1430', '#0d1938', '#101e42', '#13234c', '#172957', '#1b2f62'];
+    for (let i = 0; i < bands.length; i++) R(0, i * 86, W, 86, bands[i]);
+    for (const [x, y, k] of stars) if (((t * 2 + x) | 0) % 7 !== k) R(x, y, k ? 1 : 2, k ? 1 : 2, k ? '#9fb3ff' : '#ffffff');
+    // měsíc
+    pell(70, 78, 20, 20, '#fff3c4'); pell(80, 72, 17, 17, '#0d1938');
+    R(56, 76, 3, 3, '#e8d9a0'); R(62, 88, 4, 3, '#e8d9a0');
+    // domy v pozadí
+    const hs = [[0, 300, 70], [76, 336, 56], [138, 286, 66], [660, 316, 0], [700, 270, 68]];
+    for (const [x, y, w] of hs) {
+      if (!w) continue;
+      R(x, y, w, STREET_TOP - y, '#0c1736'); R(x + w - 6, y, 6, STREET_TOP - y, '#091230');
+      for (let wy = y + 14; wy < STREET_TOP - 16; wy += 26) for (let wx = x + 9; wx < x + w - 14; wx += 18) {
+        const lit = ((wx * 7 + wy * 3) % 5) > 1;
+        R(wx, wy, 8, 12, lit ? '#ffd76a' : '#22305e');
+        if (lit) R(wx, wy, 8, 2, '#ffe9a8');
+      }
+      R(x - 3, y - 5, w + 6, 5, '#e8f0ff'); R(x - 3, y - 1, w + 6, 1, '#b8c8e8');
+    }
+  }
+  function drawBuilding(t) {
+    const top = FY0 - 8, left = BX - 6, wid = COLS * CW + 12;
+    R(left, top, wid, STREET_TOP - top, '#ece5d4');
+    R(left + wid - 12, top, 12, STREET_TOP - top, '#d3c9b4');
+    R(left, top, 6, STREET_TOP - top, '#f8f4ea');
+    for (let f = 0; f < FLOORS; f++) { R(left, floorTop(f) + FH - 4, wid, 4, '#d3c9b4'); R(left, floorTop(f) + FH - 4, wid, 1, '#f8f4ea'); }
+    // sokl
+    R(left, STREET_TOP - 10, wid, 10, '#b8ad96');
+    // střecha, cedule s křížem, světýlka
+    R(left - 8, top - 10, wid + 16, 10, '#8e1219'); R(left - 8, top - 10, wid + 16, 2, '#d9252f');
+    pell(left + wid / 2, top - 11, wid / 2 + 8, 3, '#ffffff');
+    drawRoof(t, top);
+    const cols = ['#ff3b5c', '#ffd23f', '#5fd36f', '#4fa3ff'];
+    for (let i = 0; i < 26; i++) R(left - 4 + i * 13.5, top - 4, 3, 3, cols[(i + Math.floor(t * 2)) % 4]);
+    // jeřábová kolejnice pro plošinu
+    R(left - 14, 40, wid + 28, 4, '#4a5363'); R(left - 14, 40, wid + 28, 1, '#7c8796');
+    R(left - 10, 44, 4, top - 54, '#4a5363'); R(left + wid + 6, 44, 4, top - 54, '#4a5363');
+    for (let f = 0; f < FLOORS; f++) for (let c = 0; c < COLS; c++) drawWindow(f, c, t);
+    drawEntrance(t);
+    drawBoothBack(t);
+    drawFireBoothBack(t);
+    drawZooBoothBack(t);
+    drawSprinklerRig(t);
+    drawSprinklerRain(t);
+  }
+  function drawWindow(f, c, t) {
+    const x = colX(c) + 22, y = floorTop(f) + 6, w = 36, h = 30;
+    const cell = G.cells ? G.cells[f][c] : { heat: 0, patient: (c + f) % 3 !== 0 };
+    const lv = fireLevel(cell.heat);
+    R(x - 3, y - 3, w + 6, h + 6, '#6f5f4a'); R(x - 3, y + h + 1, w + 6, 2, '#ffffff');
+    if (!lv) {
+      R(x, y, w, h, f >= 2 ? '#ffe9a8' : '#ffdf8a');
+      R(x, y + h - 7, w, 7, '#e8c27a');
+      if (cell.patient) {
+        R(x + 5, y + 15, 2, 12, '#9aa6b8'); R(x + 29, y + 17, 2, 10, '#9aa6b8');
+        R(x + 6, y + 19, 24, 5, '#ffffff');
+        R(x + 13, y + 18, 17, 6, '#8fd0ff'); R(x + 13, y + 20, 17, 1, '#5f9fe0'); R(x + 13, y + 22, 17, 1, '#5f9fe0');
+        R(x + 6, y + 16, 8, 4, '#ffffff');
+        R(x + 8, y + 12, 6, 6, '#f7c49c'); R(x + 8, y + 11, 6, 2, '#9a6131'); R(x + 9, y + 14, 1, 1, '#1c1414');
+        R(x + 31, y + 4, 1, 22, '#9aa6b8'); R(x + 29, y + 4, 5, 5, '#cfe6ff');
+      }
+      R(x, y, 6, h, '#d9452f'); R(x + w - 6, y, 6, h, '#d9452f');
+      R(x + 2, y, 1, h, '#a8321c'); R(x + w - 3, y, 1, h, '#a8321c');
+      R(x, y + 11, w, 1, '#b89b6a'); R(x + 17, y, 2, h, '#b89b6a');
+      if ((c + f * 2) % 5 === 1) { pell(x + 26, y + 6, 3, 3, '#2fa84f'); R(x + 25, y + 8, 2, 2, '#d9252f'); }
+    } else {
+      R(x, y, w, h, lv >= 2 ? '#5a1d0d' : '#7a2c10');
+      R(x, y, w, 4, '#2a1410');
+      const fh = [0, 14, 22, 30][lv], fw = [0, 18, 26, 34][lv];
+      const cx = x + w / 2, base = y + h;
+      for (let i = 0; i < fw; i++) {
+        const dx = (i - fw / 2 + 0.5) / (fw / 2);
+        const n = 0.62 + 0.38 * Math.sin(t * 13 + i * 1.3 + f * 3 + c) * Math.sin(t * 7.3 + i * 0.7);
+        const hh = fh * (1 - dx * dx) * (0.75 + 0.25 * n);
+        const px = cx - fw / 2 + i;
+        R(px, base - hh, 1, hh, '#d42a14');
+        R(px, base - hh * 0.72, 1, hh * 0.72, '#ff7a1a');
+        R(px, base - hh * 0.4, 1, hh * 0.4, '#ffd23f');
+        if (hh > 4 && (i + Math.floor(t * 10)) % 7 === 0) R(px, base - hh - 3 - (t * 30 + i * 5) % 6, 1, 1, '#ffd23f');
+      }
+      if (lv === 3) { R(x - 3, y - 7, w + 6, 4, '#ff7a1a'); R(x + 4, y - 11, 6, 4, '#ffd23f'); R(x + 24, y - 11, 6, 4, '#ffd23f'); R(x + 14, y - 13, 5, 6, '#ff7a1a'); }
+      if (cell.heat >= 100 && f < FLOORS - 1 && cell.spr / cfg.spread > 0.6 && Math.floor(t * 8) % 2) R(x - 3, y - 9, w + 6, 2, '#ffffff');
+    }
+  }
+  // hadice: tlustá, oranžová, s bublinkami podle toku vody
+  function hosePath(pts, on, t, blue) {
+    const cols = blue ? [[8, '#0b2350'], [6, '#2f7bff'], [2, '#9cc4ff']] : [[8, '#5a1a06'], [6, '#ff6a1f'], [2, '#ffb070']];
+    for (const [w, c] of cols) {
+      g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.lineCap = 'round';
+      g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) + 0 : g.moveTo(x, y));
+      if (w === 2) { g.save(); g.translate(-1, -1); g.stroke(); g.restore(); } else g.stroke();
+    }
+    if (!on) return;
+    let total = 0; const segs = [];
+    for (let i = 1; i < pts.length; i++) { const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(L); total += L; }
+    const gap = 18, off = bubOff % gap;
+    for (let d = off; d < total; d += gap) {
+      let k = d, i = 0;
+      while (i < segs.length && k > segs[i]) { k -= segs[i]; i++; }
+      if (i >= segs.length) break;
+      const a = pts[i], b = pts[i + 1], f = k / segs[i];
+      const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f;
+      R(x - 2, y - 2, 4, 4, '#ffffff'); R(x - 1, y - 1, 2, 2, blue ? '#bfe6ff' : '#ffe0c0');
+    }
+  }
+  function drawStreet(t) {
+    R(0, STREET_TOP, W, H - STREET_TOP, '#e8f0ff');
+    R(0, STREET_TOP, W, 3, '#ffffff');
+    R(0, STREET_TOP + 10, W, 1, '#cfdcf2');
+    R(0, H - 14, W, 14, '#3a4466'); R(0, H - 14, W, 2, '#5a6488');
+    for (let x = 0; x < W; x += 48) R(x + 8, H - 7, 24, 2, '#ffd23f');
+    // kanál s mříží u paty nemocnice
+    R(MANHOLE_X - 19, FEET - 3, 38, 8, '#1c2236'); R(MANHOLE_X - 17, FEET - 2, 34, 6, '#0a0d18');
+    for (let i = -15; i <= 15; i += 5) R(MANHOLE_X + i, FEET - 2, 2, 6, '#5a6478');
+    R(MANHOLE_X - 17, FEET, 34, 1, '#5a6478');
+    // hydrant
+    const hx = 4, hy = FEET - 52;
+    if (!G.hoseOn && G.cells) {
+      // vytéká voda z vývodu, loužička
+      pell(66, FEET + 2, 30, 5, '#8fd0ff'); pell(66, FEET + 1, 22, 2, '#cfeeff');
+      // vysoký gejzír z odpojeného vývodu
+      for (let i = 0; i < 22; i++) {
+        const k = ((t * 1.8 + i / 22) % 1), sp = (i % 3) * 0.18;
+        const x = HYD_OUT[0] + 2 + k * (22 + 10 * sp), y = HYD_OUT[1] - Math.sin(Math.PI * k) * (26 + 10 * sp) + k * 16;
+        R(x, y, 3, 3, i % 2 ? '#ffffff' : '#8fd0ff');
+      }
+    }
+    g.drawImage(SP.hydrant, hx, hy);
+    // přívodní hadice hydrant → pumpa
+    const supply = G.hoseOn || !G.cells
+      ? [[HYD_OUT[0], HYD_OUT[1]], [HYD_OUT[0] + 8, 490], [PUMP_X - 6, 490], [PUMP_X + 2, FEET - 6]]
+      : [[74, 488], [86, 491], [PUMP_X - 6, 490], [PUMP_X + 2, FEET - 6]];
+    hosePath(supply, !G.cells || G.hoseOn, t, true);
+    if (G.cells && !G.hoseOn) {
+      const wig = Math.round(Math.sin(t * 9) * 2);
+      R(68, 482 + wig, 8, 7, '#9aa6b8'); R(66, 483 + wig, 3, 5, '#5a6478');
+      // výstražná cedule nad hydrantem – stále viditelná, bliká barvou
+      const on = Math.floor(t * 4) % 2, bxx = 46, byy = hy - 34 + (on ? 0 : -2);
+      R(bxx - 2, byy - 2, 28, 28, '#1a1020'); R(bxx, byy, 24, 24, on ? '#ff3b5c' : '#ffd23f');
+      R(bxx + 10, byy + 3, 5, 12, on ? '#ffffff' : '#1a1020'); R(bxx + 10, byy + 17, 5, 4, on ? '#ffffff' : '#1a1020');
+      R(bxx + 10, byy + 26, 4, 6, '#1a1020');
+    }
+    g.drawImage(SP.cannon, 118, FEET - 48);
+    g.drawImage(SP.flowerStand, 196, FEET - 50);
+    g.drawImage(SP.feeder, 706, FEET - 50);
+    const ln = G.lichen === undefined ? LICHEN_MAX : G.lichen;
+    [[713, FEET - 25], [726, FEET - 28], [739, FEET - 25]].slice(0, ln).forEach(([x, y]) => g.drawImage(SP.lichen, x, y));
+    if (G.cells && ln === 0) {
+      const bl = Math.floor(t * 3) % 2;
+      R(716, FEET - 30, 32, 16, '#1a1020'); R(717, FEET - 29, 30, 14, bl ? '#ffd23f' : '#ffffff');
+      g.drawImage(SP.iGift, 718, FEET - 29, 11, 11); digits(g, LICHEN_COST, 731, FEET - 26, '#1a1020', 2);
+      R(731, FEET - 33, 2, 3, '#1a1020');
+    }
+    drawDeer(t);
+  }
+  function drawDeer(t) {
+    const bx = 642, by = FEET - 48;
+    const st = G.cells ? pumpStage() : 0;
+    const speed = [9, 5, 2.6, 0][st];
+    const ph = G.cells && G.hoseOn && st < 3 ? (Math.sin(t * speed) + 1) / 2 : (st === 3 ? 0.9 : 0);
+    g.drawImage(SP.pump, PUMP_X, FEET - 42);
+    // přední noha šlape na páku pumpy (páka vychází z hlavy pumpy)
+    const hoofY = FEET - 15 + Math.round(ph * 9);
+    const pvX = PUMP_X + 13, pvY = FEET - 36, endX = bx + 20;
+    g.lineCap = 'round';
+    g.strokeStyle = '#120a18'; g.lineWidth = 6; g.beginPath(); g.moveTo(pvX, pvY); g.lineTo(endX, hoofY + 2); g.stroke();
+    g.strokeStyle = '#9aa6b8'; g.lineWidth = 3; g.beginPath(); g.moveTo(pvX, pvY); g.lineTo(endX, hoofY + 2); g.stroke();
+    R(pvX - 3, pvY - 3, 6, 6, '#120a18'); R(pvX - 2, pvY - 2, 4, 4, '#ffd23f');
+    R(endX - 4, hoofY + 1, 9, 4, '#120a18'); R(endX - 3, hoofY + 1, 7, 2, '#5a6478');
+    R(PUMP_X + 11, FEET - 44 - Math.round((1 - ph) * 4), 4, 8, '#5a6478');
+    g.drawImage(SP.deerBody, bx, by);
+    const kneeX = bx + 24, kneeY = by + 34 + Math.round(ph * 3);
+    for (const [w, c] of [[6, '#120a18'], [4, '#a86a2f']]) {
+      g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(bx + 29, by + 28); g.lineTo(kneeX, kneeY); g.lineTo(endX + 1, hoofY - 2); g.stroke();
+    }
+    R(endX - 2, hoofY - 3, 6, 4, '#1c1414');
+    // hlava: 0 čilá, 1 zavřené oči, 2 svěšená, 3 spí (brada dole, houpe se s dechem)
+    const breath = st === 3 ? Math.sin(t * 2.6) : 0;
+    const hx = bx - 8 + [0, 0, 2, 4][st], hy = by - 6 + [Math.round(ph * 2), 2, 6, 10][st] + Math.round(breath);
+    const ang = [0, 0, -0.32, -0.62][st] - (G.state === 'FINALE' ? finBow() * 1.4 : 0);
+    const img = st === 0 ? SP.deerHead : SP.deerHeadT;
+    if (ang) { g.save(); g.translate(hx + 22, hy + 18); g.rotate(ang); g.drawImage(img, -22, -18); g.restore(); }
+    else g.drawImage(img, hx, hy);
+    if (st === 1 || st === 2) { const k = (t * 1.5) % 1; R(bx + 20, by - 4 - k * 10, 3, 3, '#8fd0ff'); }
+    // komiksová bublina „chrrr“
+    if (st === 3) {
+      const k = (t % 2.4) / 2.4;
+      const tw = txtW(TXT.snore, 1.5), cw = tw + 10;
+      const cx = bx + 26 + Math.round(Math.sin(t * 3) * 2), cy = by - 26 - Math.round(k * 6);
+      g.globalAlpha = k < 0.75 ? 1 : Math.max(0, (1 - k) / 0.25);
+      for (const [dx, dy, r] of [[bx + 14, by + 2, 2], [bx + 21, by - 5, 3]]) { pell(dx, dy, r + 1, r + 1, '#1a1020'); pell(dx, dy, r, r, '#ffffff'); }
+      R(cx - 1, cy - 1, cw + 2, 17, '#1a1020'); R(cx + 1, cy - 2, cw - 2, 19, '#1a1020');
+      R(cx, cy, cw, 15, '#ffffff'); R(cx + 2, cy - 1, cw - 4, 17, '#ffffff');
+      txt(TXT.snore, cx + 5, cy + 2.5, '#1a1020', 1.5);
+      g.globalAlpha = 1;
+    }
+    // proužek síly pod sobem
+    const pw = G.pump === undefined ? 1 : G.pump;
+    R(bx + 6, FEET + 6, 44, 4, '#3a4466'); R(bx + 7, FEET + 7, 42 * pw, 2, ['#5fd36f', '#ffd23f', '#ff8a2a', '#ff3b5c'][st]);
+  }
+  function drawHoseToSanta(t) {
+    const s = G.santa;
+    const pts = [[PUMP_X + 1, FEET - 28], [PUMP_X - 10, FEET - 30], [PUMP_X - 16, STREET_TOP + 14]];
+    if (s.mode === 'zoo') {
+      const rx = colX(0) + 4;
+      pts.push([rx, STREET_TOP + 14], [rx, zooY() - 12]);
+    } else if (s.mode === 'booth' || s.mode === 'spk' || s.mode === 'fire') {
+      const rx = colX(COLS - 1) + 4;
+      pts.push([rx, STREET_TOP + 14], [rx, (s.mode === 'booth' ? boothY() : s.mode === 'spk' ? spkY() : fbY()) - 12]);
+    } else if (s.mode === 'facade') {
+      const rx = colX(s.col) + 4;
+      pts.push([rx, STREET_TOP + 14], [rx, s.y - 12], [s.x + 4, s.y - 18]);
+    } else {
+      pts.push([s.x + 4, STREET_TOP + 14], [s.x + (s.face > 0 ? 6 : -6), FEET - 20]);
+    }
+    hosePath(pts, G.hoseOn, t);
+  }
+  function drawElves(t) {
+    for (const e of G.elves) {
+      if (e.state === 'dead') {
+        pell(e.x, FEET - 6, 15, 9, '#ffffff'); pell(e.x - 4, FEET - 12, 8, 6, '#ffffff'); pell(e.x + 3, FEET - 4, 12, 4, '#dfeaf8');
+        R(e.x + 6, FEET - 22, 4, 6, '#2fa84f'); R(e.x + 9, FEET - 24, 3, 3, '#ffd23f');
+        continue;
+      }
+      if (e.state === 'emerge' && e.t < 0) continue;
+      const walking = e.state === 'walk' || e.state === 'return';
+      const fr = walking ? (Math.floor(t * 9) % 2) : 0;
+      const isA = e.kind === 'arch' || e.kind === 'adone';
+      const img = isA ? (e.face > 0 ? (fr ? SP.archB : SP.archA) : (fr ? SP.archBL : SP.archAL)) : (e.face > 0 ? (fr ? SP.elfB : SP.elfA) : (fr ? SP.elfBL : SP.elfAL));
+      let y = FEET - img.height + 2;
+      if (e.state === 'emerge') y += Math.max(0, 30 * (1 - e.t / 0.5));
+      if (e.state === 'sink') y += 30 * (e.t / 0.45);
+      g.save();
+      if (e.state === 'emerge' || e.state === 'sink') { g.beginPath(); g.rect(e.x - 20, 0, 40, FEET); g.clip(); }
+      g.drawImage(img, Math.round(e.x - img.width / 2), Math.round(y));
+      g.restore();
+      const hx = e.x + 9 * e.face;
+      if (e.state === 'act' && e.kind === 'fire') {
+        const fy = FEET - 18 - Math.abs(Math.sin(e.t * 16)) * 3;
+        R(hx, fy, 2, 7, '#9a6131'); R(hx - 1, fy - 4, 4, 4, Math.floor(t * 12) % 2 ? '#ffd23f' : '#ff7a1a');
+        if (Math.floor(t * 10) % 3 === 0) R(hx + 2, fy - 7, 2, 2, '#ffd23f');
+      } else if (e.kind === 'fire' && walking) {
+        R(hx, FEET - 16, 2, 7, '#9a6131'); R(hx, FEET - 18, 2, 2, '#ff3b5c');
+      } else if (e.kind === 'arch') {
+        // luk: při míření napnutý a šikmo vzhůru, se zapáleným šípem
+        const aim = e.state === 'act', bx = e.x + 8 * e.face, by = FEET - 22;
+        g.save(); g.translate(bx, by); g.scale(e.face, 1); g.rotate(aim ? -0.6 : 0);
+        g.strokeStyle = '#120a18'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 9, -1.3, 1.3); g.stroke();
+        g.strokeStyle = '#a8642a'; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, 9, -1.3, 1.3); g.stroke();
+        const pull = aim ? Math.min(1, e.t / 0.8) * 6 : 0;
+        g.strokeStyle = '#e8e8e8'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(2.4, -8.7); g.lineTo(-pull + 2.4, 0); g.lineTo(2.4, 8.7); g.stroke();
+        if (aim) {
+          g.fillStyle = '#c9d4e6'; g.fillRect(-pull + 2, -0.5, 14, 1.2);
+          g.fillStyle = Math.floor(t * 14) % 2 ? '#ffd23f' : '#ff7a1a'; g.fillRect(-pull + 15, -2, 4, 4);
+          g.fillStyle = '#ff3b5c'; g.fillRect(-pull + 16, -3.5, 2, 2);
+        }
+        g.restore();
+      } else if (e.state === 'act' && e.kind === 'sab') {
+        const a = Math.sin(e.t * 18) * 3;
+        R(hx - 2, FEET - 18 + a, 10, 3, '#9aa6b8'); R(hx + 6, FEET - 20 + a, 3, 7, '#9aa6b8');
+      }
+    }
+  }
+  function drawArrows(t) {
+    for (const a of G.arrows || []) {
+      const k = a.t / a.dur, p = arrowPos(a, k), q = arrowPos(a, Math.max(0, k - 0.03));
+      const ang = Math.atan2(p.y - q.y, p.x - q.x);
+      g.save(); g.translate(p.x, p.y); g.rotate(ang);
+      g.fillStyle = '#120a18'; g.fillRect(-15, -1.5, 16, 3);
+      g.fillStyle = '#c9a070'; g.fillRect(-14, -0.75, 14, 1.5);
+      g.fillStyle = '#ffffff'; g.fillRect(-15, -2.5, 3, 1.5); g.fillRect(-15, 1, 3, 1.5);
+      g.fillStyle = Math.floor(t * 16) % 2 ? '#ffd23f' : '#ff7a1a'; g.fillRect(-1, -3, 5, 6);
+      g.fillStyle = '#ff3b5c'; g.fillRect(1, -1.5, 3, 3);
+      g.restore();
+      g.globalAlpha = 0.3; pell(p.x, p.y, 6, 6, '#ff7a1a'); g.globalAlpha = 1;
+    }
+  }
+  function drawSanta(t) {
+    const s = G.santa;
+    const gp = s.mode === 'facade' ? [s.x, s.y] : s.mode === 'booth' ? [colX(COLS - 1) + 12, floorTop(BOOTH_F) + FH - 5] : s.mode === 'spk' ? [colX(COLS - 1) + 12, floorTop(SPK_F) + FH - 5] : s.mode === 'fire' ? [colX(COLS - 1) + 12, floorTop(FB_F) + FH - 5] : s.mode === 'zoo' ? [colX(0) + 12, floorTop(ZOO_F) + FH - 5] : null;
+    if (gp) {
+      const gx = Math.round(gp[0]) - 16, gy = Math.round(gp[1]) + 1;
+      R(gx + 2, 45, 2, gy - 45, '#9aa6b8'); R(gx + 30, 45, 2, gy - 45, '#9aa6b8');
+      R(gx - 1, 38, 36, 6, '#ffd23f'); R(gx - 1, 38, 36, 2, '#fff09a');
+      R(gx, gy, 34, 5, '#7c8796'); R(gx, gy, 34, 1, '#c9d4e6'); R(gx, gy + 5, 34, 2, '#4a5363');
+      R(gx, gy - 14, 2, 14, '#9aa6b8'); R(gx + 32, gy - 14, 2, 14, '#9aa6b8'); R(gx, gy - 14, 34, 2, '#9aa6b8');
+    }
+    const moving = s.mt > 0 && s.mode === 'street';
+    const fr = moving ? Math.floor(s.walk * 9) % 2 : 0;
+    const face = s.mode === 'facade' ? 1 : s.face;
+    const dialing = s.busy > 0 && s.busyKind === 'dial';
+    const img = face > 0 ? (fr ? SP.santaB : SP.santaA) : (fr ? SP.santaBL : SP.santaAL);
+    const bob = s.busy > 0 && !dialing ? Math.round(Math.sin(t * 20)) : 0;
+    g.drawImage(img, Math.round(s.x - 15), Math.round(s.y - img.height + 1 + bob));
+    if (s.carrying) g.drawImage(SP.lichen, Math.round(s.x - 7), Math.round(s.y - img.height - 8));
+    if (s.flowers) g.drawImage(SP.bouquet, Math.round(s.x + (face > 0 ? 6 : -18)), Math.round(s.y - 26 + bob));
+    if (dialing) {
+      R(s.x + 5, s.y - 34, 3, 9, '#1c1414'); R(s.x + 4, s.y - 35, 5, 2, '#1c1414');
+      g.strokeStyle = '#1c1414'; g.lineWidth = 1; g.beginPath(); g.moveTo(s.x + 6, s.y - 25); g.quadraticCurveTo(s.x + 4, s.y - 12, BOOTH_X + 6, s.y - 22); g.stroke();
+      if (Math.floor(t * 6) % 2) { R(s.x + 12, s.y - 40, 2, 2, '#ffd23f'); R(s.x + 15, s.y - 43, 2, 2, '#ffd23f'); }
+    }
+    if (s.busy > 0 && s.busyKind === 'fix') { const a = Math.sin(t * 25) * 3; R(s.x - 22, s.y - 22 + a, 10, 3, '#9aa6b8'); }
+    if (s.spraying) {
+      const p = pressure();
+      const nx = s.x + 15, ny = s.y - 21;
+      const tx = colX(s.col) + 40, ty = floorTop(s.floor) + 18;
+      if (p > 0) {
+        const n = 14;
+        for (let i = 0; i <= n; i++) {
+          const k = i / n;
+          const x = nx + (tx - nx) * k, y = ny + (ty - ny) * k - Math.sin(Math.PI * k) * 8 * p + Math.sin(t * 40 + i) * 1;
+          R(x - 1, y - 1, 3 + p * 2, 3 + p * 2, i % 3 ? '#8fd0ff' : '#ffffff');
+        }
+        for (let i = 0; i < 4; i++) R(tx - 8 + ((t * 90 + i * 17) % 18), ty - 6 + ((t * 70 + i * 11) % 14), 2, 2, '#ffffff');
+      } else if (Math.floor(t * 6) % 2) R(nx, ny + 3, 2, 3, '#8fd0ff');
+    }
+  }
+  function drawCannonShot() {
+    const c = G.cannon;
+    if (!c || c.t > 0.6) return;
+    const k = c.t / 0.6;
+    const x0 = 180, y0 = FEET - 42;
+    const x = x0 + (430 - x0) * k, y = y0 + (330 - y0) * k - Math.sin(Math.PI * k) * 120;
+    pell(x, y, 10, 10, '#ffffff'); pell(x - 3, y - 3, 4, 4, '#cfe6ff');
+    for (let i = 1; i < 5; i++) R(x - i * 10 * (1 - k * 0.5), y + i * 6, 3, 3, 'rgba(255,255,255,0.7)');
+  }
+  function drawNurse(t) {
+    if (G.nurseT <= 0) return;
+    const k = Math.floor(t / 2.2);
+    const f = 2 + (k % 6), c = (k * 2) % COLS;
+    if (G.cells[f][c].heat > 0) return;
+    const x = colX(c) + 30, y = floorTop(f) + 4;
+    g.drawImage(SP.nurse, x, y);
+    if (Math.floor(t * 3) % 2) g.drawImage(SP.heart, x + 18, y - 6 - (t * 8 % 6), 10, 10);
+  }
+  function drawParts(dt) {
+    for (const p of G.parts) {
+      p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.floor !== undefined && p.y > p.floor) { p.y = p.floor; p.vx = 0; p.vy = 0; }
+      g.globalAlpha = Math.max(0, 1 - p.t / p.life);
+      R(p.x, p.y, p.s, p.s, p.col);
+    }
+    g.globalAlpha = 1;
+    G.parts = G.parts.filter(p => p.t < p.life);
+    for (const f of G.flyers) {
+      f.t += dt;
+      if (f.t < 0) continue;
+      const k = Math.min(1, f.t / 0.8);
+      g.drawImage(SP.iGift, Math.round(f.x + (150 - f.x) * k * k), Math.round(f.y + (10 - f.y) * k * k - Math.sin(Math.PI * k) * 24), 12, 14);
+    }
+    G.flyers = G.flyers.filter(f => f.t < 0.8);
+  }
+  function drawSnow(dt, t) {
+    for (const s of snow) {
+      s.y += s.v * dt;
+      if (s.y > H) { s.y = -2; s.x = Math.random() * W; }
+      R(s.x + Math.sin(t + s.ph) * 5, s.y, s.s, s.s, 'rgba(255,255,255,0.85)');
+    }
+  }
+  // ---------- drobné písmo 3×5 a neonové 5×7 ----------
+  const F3 = {
+    A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111',
+    F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010',
+    K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '010101101101010',
+    P: '110101110100100', Q: '010101101110011', R: '110101110101101', S: '011100010001110', T: '111010010010010',
+    U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010',
+    Z: '111001010100111', '%': '101001010100101', '/': '001001010100100', '~': '000011110000000', ':': '000010000010000',
+    '-': '000000111000000', '+': '000010111010000', '.': '000000000000010', ' ': '000000000000000'
+  };
+  function text3(str, x, y, col, sc) {
+    sc = sc || 1; g.fillStyle = col;
+    for (const ch of String(str).toUpperCase()) {
+      const p = DIG[ch] || F3[ch];
+      if (p) for (let i = 0; i < 15; i++) if (p[i] === '1') g.fillRect(x + (i % 3) * sc, y + Math.floor(i / 3) * sc, sc, sc);
+      x += 4 * sc;
+    }
+    return x;
+  }
+  const NEON = {
+    H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'], O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+    S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'], P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+    I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'], T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+    A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111']
+  };
+
+  // ---------- střecha: anténa s červeným světlem, neon HOSPITAL, heliport s vrtulníkem ----------
+  function drawRoof(t, top) {
+    const roofY = top - 10;
+    // anténa (příhradový stožár)
+    const ax = 300, ab = roofY, at = 30;
+    R(ax - 10, ab - 7, 20, 7, '#4a5363'); R(ax - 10, ab - 7, 20, 1, '#7c8796');
+    for (let y = at; y < ab - 7; y++) {
+      const k = (y - at) / (ab - 7 - at), hw = 1 + k * 5;
+      R(ax - hw, y, 1, 1, '#9aa6b8'); R(ax + hw, y, 1, 1, '#9aa6b8');
+      if ((y - at) % 6 === 0) R(ax - hw, y, hw * 2 + 1, 1, '#7c8796');
+      if ((y - at) % 6 === 3) { R(ax - hw * 0.5, y, 1, 1, '#7c8796'); R(ax + hw * 0.5, y, 1, 1, '#7c8796'); }
+    }
+    R(ax, at - 8, 1, 8, '#c9d4e6');
+    pell(ax + 9, 54, 5, 7, '#c9d4e6'); pell(ax + 10, 54, 3, 5, '#9aa6b8'); R(ax + 2, 53, 6, 1, '#9aa6b8');
+    // červené výstražné světlo pro letadla
+    const lit = (t % 1.2) < 0.5;
+    if (lit) { g.globalAlpha = 0.25; pell(ax + 0.5, at - 10, 7, 7, '#ff2a2a'); g.globalAlpha = 0.5; pell(ax + 0.5, at - 10, 4, 4, '#ff2a2a'); g.globalAlpha = 1; }
+    R(ax - 2, at - 12, 5, 4, lit ? '#ff4040' : '#6a1418'); if (lit) R(ax - 1, at - 12, 2, 1, '#ffc0c0');
+    // neonový nápis HOSPITAL s křížem
+    const fin = (G.state === 'FINALE' || G.state === 'CREDITS' || G.state === 'OVER') && G.fin && G.fin.t > 1.2;
+    const word = fin ? TXT.finNeon : 'HOSPITAL', sc = 2, lw = 5 * sc + 2;
+    const bw = fin ? word.length * lw + 10 : 14 + 8 + word.length * lw + 6, bx = fin ? Math.round(414 - bw / 2) : BX + 70, by = 50;
+    R(bx + 10, by + 24, 3, roofY - by - 24, '#4a5363'); R(bx + bw - 13, by + 24, 3, roofY - by - 24, '#4a5363');
+    R(bx - 2, by - 2, bw + 4, 28, '#1a1020'); R(bx, by, bw, 24, '#241634');
+    const neon = (px, py, on, col, glow) => {
+      if (!on) { R(px, py, sc, sc, '#4a2a4a'); return; }
+      g.globalAlpha = 0.22; R(px - 2, py - 2, sc + 4, sc + 4, glow); g.globalAlpha = 1;
+      R(px, py, sc, sc, col);
+    };
+    const flick = Math.floor(t * 9) % 37;
+    // kříž
+    const cxp = bx + 6, cyp = by + 5;
+    if (!fin) for (const [i, j] of [[2, 0], [2, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [2, 3], [2, 4], [2, 5], [2, 6]]) neon(cxp + i * sc, cyp + j * 2, true, '#ffb0b0', '#ff2a2a');
+    let lx = fin ? bx + 6 : bx + 22;
+    const cyc = ['#ffd6fa', '#fff6a0', '#c8ffd0', '#cfe8ff'], glo = ['#ff3fd0', '#ffd23f', '#5fd36f', '#4fa3ff'];
+    for (let k = 0; k < word.length; k++) {
+      const on = fin ? true : !(flick === 0 && k === 5);
+      const ch = word[k];
+      const ci = fin ? (Math.floor(t * 4) + k) % 4 : 0;
+      if (fin) { const p = F5[ch]; if (p) for (let i = 0; i < 35; i++) if (p[i] === '1') neon(lx + (i % 5) * sc, by + 5 + Math.floor(i / 5) * sc, on, cyc[ci], glo[ci]); }
+      else { const rows = NEON[ch]; for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (rows[j][i] === '1') neon(lx + i * sc, by + 5 + j * sc, on, '#ffd6fa', '#ff3fd0'); }
+      lx += lw;
+    }
+    // heliport s vrtulníkem
+    const hx = BX + 236, hw2 = 84;
+    R(hx, roofY - 6, hw2, 6, '#5a6478'); R(hx, roofY - 6, hw2, 1, '#9aa6b8');
+    for (let i = 0; i < hw2; i += 8) R(hx + i, roofY - 3, 4, 2, i % 16 ? '#ffffff' : '#ffd23f');
+    pell(hx + hw2 / 2, roofY - 7, 38, 4, '#3a4252'); pell(hx + hw2 / 2, roofY - 7, 34, 3, '#ffd23f'); pell(hx + hw2 / 2, roofY - 7, 31, 2, '#3a4252');
+    R(hx + hw2 / 2 - 5, roofY - 8, 2, 3, '#ffffff'); R(hx + hw2 / 2 + 3, roofY - 8, 2, 3, '#ffffff'); R(hx + hw2 / 2 - 3, roofY - 7, 6, 1, '#ffffff');
+    const hy = roofY - 7 - SP.heli.height + 1;
+    g.drawImage(SP.heli, hx + 2, hy);
+    // hlavní rotor (stojí, jen se lehce houpe)
+    const rw = 76, rot = Math.sin(t * 0.8) * 2;
+    R(hx + 48 - rw / 2 + rot, hy - 1, rw, 2, '#2a2a34'); R(hx + 47, hy - 2, 4, 3, '#4a4a54');
+    // světýlka na rozích heliportu
+    const bl = Math.floor(t * 2) % 2;
+    R(hx - 1, roofY - 9, 3, 3, bl ? '#5fd36f' : '#1f5a2a'); R(hx + hw2 - 2, roofY - 9, 3, 3, bl ? '#5fd36f' : '#1f5a2a');
+  }
+
+  // ---------- vchod do nemocnice (mezi 2. a 3. oknem přízemí) ----------
+  const DOOR_X = 420;
+  function drawEntrance(t) {
+    const x0 = DOOR_X - 11, y0 = floorTop(0) + 5, w = 22, h = STREET_TOP - y0;
+    const nc = G.nurseCall;
+    const open = nc && nc.ph === 'enter' ? Math.min(1, nc.t / 0.2) * (nc.t > 0.6 ? Math.max(0, 1 - (nc.t - 0.6) / 0.2) : 1) : 0;
+    R(x0 - 2, y0 - 2, w + 4, h + 2, '#6f5f4a');
+    R(x0, y0, w, h, '#ffe9a8');
+    R(x0, y0 + h - 6, w, 6, '#e8c27a');
+    const lw = Math.round(10 * (1 - open * 0.8));
+    for (const [lx, side] of [[x0 + 1, 0], [x0 + w - 1 - lw, 1]]) {
+      R(lx, y0 + 1, lw, h - 1, '#9ad4ff'); R(lx, y0 + 1, lw, 1, '#5a6478'); R(lx + (side ? 0 : lw - 1), y0 + 1, 1, h - 1, '#5a6478');
+      if (lw > 3) R(lx + 2, y0 + 4, 2, h - 10, '#e0f4ff');
+    }
+    // stříška s křížem
+    R(x0 - 8, y0 - 9, w + 16, 6, '#d9252f'); R(x0 - 8, y0 - 9, w + 16, 1, '#ff6b5f'); R(x0 - 8, y0 - 4, w + 16, 1, '#911219');
+    R(x0 - 8, y0 - 10, w + 16, 1, '#ffffff');
+    R(DOOR_X - 1, y0 - 8, 2, 4, '#ffffff'); R(DOOR_X - 3, y0 - 7, 6, 2, '#ffffff');
+    R(x0 - 7, y0 - 3, 1, 4, '#4a5363'); R(x0 + w + 6, y0 - 3, 1, 4, '#4a5363');
+    // schod
+    R(x0 - 4, STREET_TOP, w + 8, 3, '#c9d4e6'); R(x0 - 4, STREET_TOP, w + 8, 1, '#ffffff');
+  }
+
+  // ---------- telefonní budka na římse u 4. patra ----------
+  const BOOTH_F = 3, BOOTH_X = 645;
+  const boothY = () => floorTop(BOOTH_F) + FH - 4;
+  function drawBoothBack(t) {
+    const y = boothY();
+    R(608, y, 62, 6, '#b8ad96'); R(608, y, 62, 1, '#f8f4ea'); R(608, y + 5, 62, 1, '#8a7f68');
+    for (const bx of [618, 656]) { R(bx, y + 6, 3, 10, '#7c8796'); for (let i = 0; i < 8; i++) R(bx - i, y + 6 + i, 1, 1, '#7c8796'); }
+    R(612, y - 3, 3, 3, '#ffffff'); R(640, y - 2, 30, 2, '#ffffff');
+    g.drawImage(SP.boothBack, BOOTH_X - 17, y - 60);
+    // svítí, když jde zavolat sestru
+    if (G.cells && G.gifts >= NURSE_COST && !G.nurseCall && G.nurseT <= 0 && Math.floor(t * 3) % 2) {
+      g.globalAlpha = 0.35; R(BOOTH_X - 13, y - 44, 26, 38, '#fff6a0'); g.globalAlpha = 1;
+    }
+  }
+  // ---------- sprinklery: nádrž s hladinou, pultík s pákou, déšť v patře ----------
+  function drawSprinklerRig(t) {
+    const y = spkY();
+    const lvl = G.cells ? G.level || 1 : 1, tank = G.tank || 0, locked = lvl < SPK_LEVEL;
+    // římsa
+    R(608, y, 62, 6, '#b8ad96'); R(608, y, 62, 1, '#f8f4ea'); R(608, y + 5, 62, 1, '#8a7f68');
+    for (const bx of [618, 656]) { R(bx, y + 6, 3, 10, '#7c8796'); for (let i = 0; i < 8; i++) R(bx - i, y + 6 + i, 1, 1, '#7c8796'); }
+    R(612, y - 2, 56, 2, '#ffffff');
+    // pultík
+    const px = 646, py = y - 24;
+    R(px - 1, py - 1, 24, 25, '#120a18');
+    R(px, py, 22, 24, '#3f6fb0'); R(px, py, 22, 2, '#7aa6e0'); R(px + 20, py, 2, 24, '#22457a');
+    R(px + 3, py + 5, 16, 7, '#0a1a14');
+    const ready = !locked && tank >= SPK_MIN && !G.spk;
+    R(px + 4, py + 6, 3, 5, G.spk ? '#4fa3ff' : ready ? (Math.floor(t * 3) % 2 ? '#5fd36f' : '#1f5a2a') : '#7a1a1a');
+    R(px + 9, py + 7, 8, 1, '#5fd36f'); R(px + 9, py + 9, 6, 1, '#5fd36f');
+    R(px + 4, py + 15, 4, 4, '#ff3b5c'); R(px + 10, py + 15, 4, 4, '#ffd23f'); R(px + 16, py + 15, 3, 4, '#5fd36f');
+    // páka (nahoře = vypnuto, dole = zapnuto)
+    const a = -0.7 + 2.5 * Math.min(1, G.lever || 0);
+    const lx0 = px + 11, ly0 = py;
+    const lx1 = lx0 + Math.sin(a) * 16, ly1 = ly0 - Math.cos(a) * 16;
+    g.lineCap = 'round';
+    g.strokeStyle = '#120a18'; g.lineWidth = 4; g.beginPath(); g.moveTo(lx0, ly0); g.lineTo(lx1, ly1); g.stroke();
+    g.strokeStyle = '#c9d4e6'; g.lineWidth = 2; g.beginPath(); g.moveTo(lx0, ly0); g.lineTo(lx1, ly1); g.stroke();
+    pell(lx1, ly1, 3.5, 3.5, '#120a18'); pell(lx1, ly1, 2.5, 2.5, '#d9252f'); R(lx0 - 3, ly0 - 1, 6, 3, '#120a18');
+    // nádrž nad pultíkem
+    const tx = 618, tw = 46, ty = floorTop(SPK_F + 2) + 10, th = 70;
+    R(tx + 6, ty + th, 3, y - 24 - ty - th + 2, '#7c8796'); R(tx + tw - 9, ty + th, 3, y - 24 - ty - th + 2, '#7c8796');
+    R(tx - 2, ty - 2, tw + 4, th + 4, '#120a18');
+    R(tx, ty, tw, th, '#c8d2de'); R(tx, ty, 3, th, '#eef3f8'); R(tx + tw - 4, ty, 4, th, '#8a96a8');
+    for (const yy of [ty + 8, ty + th - 10]) R(tx, yy, tw, 2, '#8a96a8');
+    // průhledné okénko s hladinou
+    const gx = tx + 12, gy = ty + 12, gw = 22, gh = th - 24;
+    R(gx - 1, gy - 1, gw + 2, gh + 2, '#4a5363'); R(gx, gy, gw, gh, '#1a2a3e');
+    const lh = Math.round(gh * tank);
+    if (lh > 0) {
+      R(gx, gy + gh - lh, gw, lh, '#2f7bff'); R(gx, gy + gh - lh, gw, 1, '#9cc4ff');
+      const wv = Math.sin(t * 3) > 0 ? 1 : 0; R(gx + 3 + wv * 8, gy + gh - lh + 1, 6, 1, '#cfe2ff');
+      if (G.spk) for (let i = 0; i < 3; i++) { const k = (t * 1.5 + i / 3) % 1; R(gx + 4 + i * 6, gy + gh - k * lh, 2, 2, '#cfe2ff'); }
+    }
+    R(gx - 3, gy + gh * (1 - SPK_MIN), gw + 6, 1, '#ffd23f');
+    R(gx + 2, gy + 2, 2, gh - 4, 'rgba(255,255,255,0.25)');
+    // procenta / zámek
+    const lab = locked ? TXT.lockedWord : Math.round(tank * 100) + '%';
+    const lw = txtW(lab, 1.5);
+    R(tx + tw / 2 - lw / 2 - 3, ty - 16, lw + 6, 14, '#120a18');
+    txt(lab, tx + tw / 2 - lw / 2, ty - 13.5, locked ? '#9aa6b8' : tank >= SPK_MIN ? '#8fd0ff' : '#ffd23f', 1.5);
+    // trubka do budovy
+    R(608, ty + th - 14, tx - 608, 4, '#d9252f'); R(608, ty + th - 14, tx - 608, 1, '#ff6b5f');
+  }
+  function drawSprinklerRain(t) {
+    if (!G.spk || G.spk.floor < 0) return;
+    const f = G.spk.floor;
+    for (let c = 0; c < COLS; c++) {
+      const x = colX(c) + 22, y = floorTop(f) + 6;
+      R(x + 16, y, 4, 3, '#c9d4e6'); R(x + 17, y + 3, 2, 1, '#7c8796');
+      for (let i = 0; i < 9; i++) {
+        const k = (t * 2.2 + i * 0.37) % 1;
+        const dx = x + 4 + ((i * 13) % 28) + (k * ((i % 3) - 1) * 4);
+        R(dx, y + 4 + k * 24, 1, 3, '#8fd0ff');
+      }
+    }
+  }
+  function drawZooBoothBack(t) {
+    const y = zooY();
+    R(212, y, 68, 6, '#b8ad96'); R(212, y, 68, 1, '#f8f4ea'); R(212, y + 5, 68, 1, '#8a7f68');
+    for (const bx of [222, 266]) { R(bx, y + 6, 3, 10, '#7c8796'); for (let i = 0; i < 8; i++) R(bx + 2 + i, y + 6 + i, 1, 1, '#7c8796'); }
+    R(214, y - 2, 64, 2, '#ffffff');
+    g.drawImage(SP.zbBack, ZOO_X - 23, y - 58);
+    // svítí, když jde ošetřovatele zavolat
+    if (G.cells && G.gifts >= ZK_COST && !G.keeper && Math.floor(t * 3) % 2) { g.globalAlpha = 0.3; R(ZOO_X - 19, y - 41, 38, 33, '#c8ffb0'); g.globalAlpha = 1; }
+  }
+  function drawFireBoothBack(t) {
+    const y = fbY();
+    R(604, y, 68, 6, '#b8ad96'); R(604, y, 68, 1, '#f8f4ea'); R(604, y + 5, 68, 1, '#8a7f68');
+    for (const bx of [616, 660]) { R(bx, y + 6, 3, 10, '#7c8796'); for (let i = 0; i < 8; i++) R(bx - i, y + 6 + i, 1, 1, '#7c8796'); }
+    R(606, y - 2, 64, 2, '#ffffff');
+    g.drawImage(SP.fbBack, FB_X - 23, y - 58);
+    // maják svítí, když jde hasiče zavolat
+    const can = G.cells && G.gifts >= FM_COST && !G.fireman;
+    const on = can && Math.floor(t * 4) % 2;
+    R(FB_X - 3, y - 57, 6, 3, on ? '#cfe8ff' : '#4fa3ff');
+    if (on) { g.globalAlpha = 0.35; pell(FB_X, y - 55, 9, 6, '#4fa3ff'); g.globalAlpha = 1; }
+  }
+  function drawBoothFront() { g.drawImage(SP.boothFront, BOOTH_X - 17, boothY() - 60); g.drawImage(SP.fbFront, FB_X - 23, fbY() - 58); const lw = txtW(TXT.fbWord, 1); txt(TXT.fbWord, FB_X - lw / 2, fbY() - 50.5, '#ffffff', 1);
+    g.drawImage(SP.zbFront, ZOO_X - 23, zooY() - 58); const zw = txtW(TXT.zooWord, 1); txt(TXT.zooWord, ZOO_X - zw / 2, zooY() - 48, '#17702f', 1); }
+
+  // ---------- sanitka a sestra na ulici ----------
+  const AMB_STOP = 452;
+  function ambX(nc) {
+    if (nc.ph === 'drive') { const k = Math.min(1, nc.t / 2.2), e = 1 - (1 - k) * (1 - k); return -110 + (AMB_STOP + 110) * e; }
+    if (nc.ph === 'leave') { const k = Math.min(1, nc.t / 1.8); return AMB_STOP + (W + 30 - AMB_STOP) * k * k; }
+    return AMB_STOP;
+  }
+  function drawAmbulance(t) {
+    const nc = G.nurseCall;
+    if (!nc || nc.ph === 'dial') return;
+    const x = Math.round(ambX(nc)), y = H - SP.amb.height - 1;
+    // sestra vystupuje zadními dveřmi a jde ke vchodu
+    if (nc.ph === 'walk') {
+      const k = Math.min(1, nc.t / 1.3), nx = AMB_STOP - 4 + (DOOR_X - AMB_STOP + 4) * k;
+      const fr = Math.floor(nc.t * 8) % 2 ? SP.nurseW1L : SP.nurseW2L;
+      g.drawImage(fr, Math.round(nx - 12), FEET - 37);
+    } else if (nc.ph === 'gift') {
+      const s = G.santa, img = s.x < DOOR_X ? SP.nurseW1L : SP.nurseW1;
+      g.drawImage(img, DOOR_X - 12, FEET - 37 - (Math.floor(nc.t * 6) % 2));
+      if (nc.fl) g.drawImage(SP.bouquet, DOOR_X + (s.x < DOOR_X ? -14 : 4), FEET - 26);
+      if (nc.t > 0.5) { const k = (nc.t * 1.4) % 1; R(DOOR_X - 2, FEET - 46 - k * 10, 2, 2, '#ff5fa8'); R(DOOR_X, FEET - 47 - k * 10, 2, 2, '#ff5fa8'); R(DOOR_X - 3, FEET - 45 - k * 10, 6, 2, '#ff5fa8'); R(DOOR_X - 1, FEET - 43 - k * 10, 2, 2, '#ff5fa8'); }
+    } else if (nc.ph === 'enter' && nc.t < 0.6) {
+      g.save(); g.beginPath(); g.rect(0, 0, W, FEET - 37 + 38 * (1 - nc.t / 0.6) + 0.5); g.clip();
+      g.globalAlpha = 1 - nc.t / 0.6; g.drawImage(SP.nurseW1L, DOOR_X - 12, FEET - 37);
+      if (nc.fl) g.drawImage(SP.bouquet, DOOR_X - 14, FEET - 26);
+      g.globalAlpha = 1; g.restore();
+    }
+    g.drawImage(SP.amb, x, y);
+    // modrý maják
+    const on = Math.floor(t * 8) % 2;
+    R(x + 30, y + 1, 7, 3, on ? '#4fa3ff' : '#1a3a7a'); R(x + 37, y + 1, 7, 3, on ? '#1a3a7a' : '#ff3b5c');
+    if (on) { g.globalAlpha = 0.3; pell(x + 33, y + 2, 9, 5, '#4fa3ff'); g.globalAlpha = 1; }
+    // otevřené zadní dveře
+    if (nc.ph === 'walk' || nc.ph === 'enter' || nc.ph === 'gift') { R(x - 8, y + 6, 8, 28, '#e8eef6'); R(x - 8, y + 6, 1, 28, '#9aa6b8'); R(x, y + 6, 2, 28, '#2a3e5c'); }
+    // výfuk
+    if (nc.ph === 'drive' || nc.ph === 'leave') for (let i = 0; i < 3; i++) { const k = (t * 3 + i / 3) % 1; g.globalAlpha = 0.5 * (1 - k); pell(x - 2 - k * 14, y + 33 - k * 6, 2 + k * 3, 2 + k * 3, '#cfd8e6'); g.globalAlpha = 1; }
+  }
+
+  // ---------- ostré písmo 5×7 (plátno má dvojnásobné rozlišení, bod = 1,5 herního pixelu) ----------
+  const F5 = {
+    '0': '01110100011001110101110011000101110', '1': '00100011000010000100001000010001110', '2': '01110100010000100010001000100011111',
+    '3': '11110000010000101110000010000111110', '4': '00010001100101010010111110001000010', '5': '11111100001111000001000011000101110',
+    '6': '00110010001000011110100011000101110', '7': '11111000010001000100010000100001000', '8': '01110100011000101110100011000101110',
+    '9': '01110100011000101111000010001001100',
+    A: '01110100011000111111100011000110001', B: '11110100011000111110100011000111110', C: '01110100011000010000100001000101110',
+    D: '11100100101000110001100011001011100', E: '11111100001000011110100001000011111', F: '11111100001000011110100001000010000',
+    G: '01110100011000010111100011000101111', H: '10001100011000111111100011000110001', I: '01110001000010000100001000010001110',
+    J: '00111000100001000010000101001001100', K: '10001100101010011000101001001010001', L: '10000100001000010000100001000011111',
+    M: '10001110111010110101100011000110001', N: '10001100011100110101100111000110001', O: '01110100011000110001100011000101110',
+    P: '11110100011000111110100001000010000', Q: '01110100011000110001101011001001101', R: '11110100011000111110101001001010001',
+    S: '01111100001000001110000010000111110', T: '11111001000010000100001000010000100', U: '10001100011000110001100011000101110',
+    V: '10001100011000110001100010101000100', W: '10001100011000110101101011010101010', X: '10001100010101000100010101000110001',
+    Y: '10001100010101000100001000010000100', Z: '11111000010001000100010001000011111',
+    '%': '11001110100001000100010000101110011', '/': '00001000100001000100010000100010000', '~': '00000000000100010101000100000000000',
+    ':': '00000011000110000000011000110000000', '+': '00000001000010011111001000010000000', '-': '00000000000000011111000000000000000',
+    '.': '00000000000000000000000000110001100', 'Č': '01010011101000110000100001000101110', 'Ě': '01010111111000011110100001000011111', '!': '00100001000010000100001000000000100', ' ': '00000000000000000000000000000000000'
+  };
+  // napíše text; px = velikost bodu v herních pixelech; vrací x za textem
+  function txt(str, x, y, col, px, shadow) {
+    px = px || 1.5;
+    const draw = (ox, oy, c) => {
+      g.fillStyle = c; let cx = x + ox;
+      for (const ch of String(str).toUpperCase()) {
+        const p = F5[ch];
+        if (p) for (let i = 0; i < 35; i++) if (p[i] === '1') g.fillRect(cx + (i % 5) * px, y + oy + Math.floor(i / 5) * px, px, px);
+        cx += 6 * px;
+      }
+      return cx;
+    };
+    if (shadow) draw(px * 0.5, px * 0.5, shadow);
+    return draw(0, 0, col) - px;
+  }
+  const txtW = (str, px) => String(str).length * 6 * (px || 1.5) - (px || 1.5);
+
+  // ---------- panel pacientů vlevo od nemocnice ----------
+  const ecg = { phase: 0 };
+  function drawPatientPanel(t, dt) {
+    const x0 = 122, y0 = 94, w = 140, h = 176;
+    const hp = G.health === undefined ? 100 : Math.max(0, G.health);
+    const pat = G.cells ? G.cells.reduce((n, row) => n + row.filter(c => c.patient).length, 0) : 22;
+    let danger = 0;
+    if (G.cells) for (let f = 0; f < FLOORS; f++) for (let c = 0; c < COLS; c++) { const cl = G.cells[f][c]; if (cl.patient && cl.heat > 0) danger++; }
+    const blink = Math.floor(t * 4) % 2;
+    // rám monitoru
+    R(x0 - 3, y0 - 3, w + 6, h + 6, '#120a18');
+    R(x0, y0, w, h, '#d6dee8'); R(x0, y0, w, 1, '#ffffff'); R(x0, y0, 1, h, '#ffffff'); R(x0 + w - 2, y0, 2, h, '#9aa8bc'); R(x0, y0 + h - 2, w, 2, '#9aa8bc');
+    R(x0 + 5, y0 + 22, w - 10, h - 28, '#05121a'); R(x0 + 5, y0 + 22, w - 10, 1, '#000000');
+    // hlavička
+    R(x0, y0, w, 19, '#c8141f'); R(x0, y0, w, 1, '#ff6b5f'); R(x0, y0 + 18, w, 1, '#7d0a10');
+    g.drawImage(SP.iNurse, x0 + 4, y0 + 3);
+    txt(TXT.patients, x0 + 24, y0 + 4.5, '#ffffff', 1.5, '#5a0a10');
+    // počet pacientů a v ohrožení
+    g.drawImage(SP.iBed, x0 + 10, y0 + 29);
+    txt(pat, x0 + 38, y0 + 28, '#ffffff', 2);
+    if (danger) {
+      g.drawImage(SP.iFlame, x0 + 84, y0 + 27);
+      txt(danger, x0 + 100, y0 + 28, blink ? '#ff8a2a' : '#ffd23f', 2);
+    } else txt('OK', x0 + 92, y0 + 28, '#5fd36f', 2);
+    // zdraví v %
+    const col = hp > 50 ? '#5fd36f' : hp > 25 ? '#ffd23f' : '#ff3b5c';
+    const hc = hp < 25 && blink ? '#ffffff' : col;
+    const ex = txt(Math.ceil(hp), x0 + 10, y0 + 49, hc, 3);
+    txt('%', ex + 3, y0 + 55, hc, 2);
+    const bpm = 60 + (100 - hp) * 0.9 + (G.nurseT > 0 ? -10 : 0);
+    ecg.phase += (dt || 0) * bpm / 60;
+    const beat = ecg.phase % 1, k = beat < 0.15 ? 1 + 0.25 * Math.sin(beat / 0.15 * Math.PI) : 1;
+    const hw = 24 * k, hh = 21 * k;
+    g.drawImage(SP.iHeart, x0 + 116 - hw / 2, y0 + 60 - hh / 2, hw, hh);
+    // EKG – jemná čára
+    const ex0 = x0 + 10, ey0 = y0 + 80, ew = w - 20, eh = 34;
+    R(ex0, ey0, ew, eh, '#04261a');
+    g.fillStyle = '#0b3d29';
+    for (let i = 0; i <= ew; i += 6) g.fillRect(ex0 + i, ey0, 0.5, eh);
+    for (let j = 0; j <= eh; j += 6) g.fillRect(ex0, ey0 + j, ew, 0.5);
+    const amp = hp > 0 ? 0.5 + hp / 200 : 0, ecol = hp > 25 ? '#5fff8a' : '#ff6b6b';
+    g.lineWidth = 1; g.lineJoin = 'round';
+    let px = null, py = null;
+    for (let i = 0; i <= ew; i += 0.5) {
+      const ph = ((ecg.phase - (ew - i) / 46) % 1 + 1) % 1;
+      let v = 0;
+      if (ph > 0.08 && ph < 0.14) v = 0.15 * Math.sin((ph - 0.08) / 0.06 * Math.PI);
+      else if (ph > 0.18 && ph < 0.2) v = -0.2;
+      else if (ph >= 0.2 && ph < 0.23) v = 1;
+      else if (ph >= 0.23 && ph < 0.26) v = -0.35;
+      else if (ph > 0.34 && ph < 0.46) v = 0.22 * Math.sin((ph - 0.34) / 0.12 * Math.PI);
+      const yy = ey0 + eh * 0.62 - v * amp * eh * 0.55;
+      if (px !== null) { g.globalAlpha = 0.3 + 0.7 * i / ew; g.strokeStyle = ecol; g.beginPath(); g.moveTo(ex0 + px, py); g.lineTo(ex0 + i, yy); g.stroke(); }
+      px = i; py = yy;
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = '#ffffff'; g.fillRect(ex0 + ew - 1.5, py - 1.5, 3, 3);
+    // pruh zdraví
+    R(ex0, y0 + 120, ew, 8, '#1a2830'); R(ex0 + 1, y0 + 121, (ew - 2) * hp / 100, 6, hc); R(ex0 + 1, y0 + 121, (ew - 2) * hp / 100, 1, 'rgba(255,255,255,0.4)');
+    // sestra
+    const nc = G.nurseCall, sy = y0 + 136;
+    if (G.nurseT > 0) {
+      g.drawImage(SP.iNurse, ex0, sy);
+      const nwe = txt(G.nurseBoost ? '150%' : TXT.nurseWord, ex0 + 20, sy + 2, G.nurseBoost ? '#ff5fa8' : '#ffb0cc', 1.5);
+      if (G.nurseBoost) g.drawImage(SP.bouquet, nwe + 5, sy - 1);
+      txt(Math.ceil(G.nurseT), ex0 + ew - txtW(Math.ceil(G.nurseT), 1.5), sy + 2, '#ffb0cc', 1.5);
+      R(ex0, sy + 18, ew, 5, '#3a2a3a'); R(ex0 + 1, sy + 19, (ew - 2) * G.nurseT / (G.nurseMax || NURSE_SEC), 3, G.nurseBoost ? '#ff5fa8' : '#ff8fb0');
+    } else if (nc) {
+      g.drawImage(nc.ph === 'dial' ? SP.iPhone : SP.iAmb, ex0, sy + 1);
+      txt(nc.ph === 'dial' ? TXT.dialWord : TXT.onWay, ex0 + 28, sy + 3, blink ? '#ffffff' : '#8fd0ff', 1.5);
+    } else {
+      const ok = G.gifts >= NURSE_COST;
+      g.drawImage(SP.iPhone, ex0, sy + 1);
+      txt(TXT.nurseWord, ex0 + 20, sy + 3, ok ? '#ffd23f' : '#7c8796', 1.5);
+      g.drawImage(SP.iGift, ex0 + ew - 34, sy + 1);
+      txt(NURSE_COST, ex0 + ew - txtW(NURSE_COST, 1.5), sy + 3, ok ? '#ffd23f' : '#7c8796', 1.5);
+    }
+    g.drawImage(SP.steth, x0 - 20, y0 + 4);
+  }
+
+  // ---------- horní lišta ----------
+  const HUD_H = 26;
+  function drawHud(t) {
+    R(0, 0, W, HUD_H, '#4a0b14'); R(0, 0, W, 1, '#a3121b'); R(0, HUD_H - 2, W, 1, '#ffd23f'); R(0, HUD_H - 1, W, 1, '#1a0408');
+    const blink = Math.floor(t * 4) % 2;
+    const chips = [];
+    // [ikona, text, barva textu, barva proužku, (volitelně) vlastní kresba místo textu se šířkou]
+    const chip = (icon, text, col, accent, extraW, extra) => chips.push({ icon, text: String(text), col, accent, extraW: extraW || 0, extra });
+    chip(null, TXT.lvShort + (G.level || 1), '#ffd23f', '#ffd23f');
+    chip(null, String(G.score || 0).padStart(6, '0'), '#ffffff', '#ffffff');
+    chip(SP.iGift, G.gifts || 0, G.gifts >= NURSE_COST ? '#ffd23f' : (G.gifts >= CANNON_COST ? '#8fd0ff' : '#ffffff'), '#ff6b5f');
+    chip(SP.iMatch, G.matches || 0, '#ffb070', '#ff8a2a');
+    const elves = G.cells ? G.matches + G.elves.filter(e => e.kind === 'fire' || e.kind === 'sab' || e.kind === 'arch').length + (G.sabPlan ? G.sabPlan.length : 0) + (G.archPlan ? G.archPlan.length : 0) : 0;
+    chip(SP.iElf, '~' + elves, '#8ff0a0', '#5fd36f');
+    const flow = G.cells ? Math.round(pressure() * 100) : 100;
+    chip(SP.iDrop, flow + '%', flow === 0 && blink ? '#ff3b5c' : (flow < 50 ? '#ffd23f' : '#8fd0ff'), '#4fa3ff');
+    let fl = 0; if (G.cells) for (const row of G.cells) for (const c of row) fl += fireLevel(c.heat);
+    const fp = Math.round(fl / (FLOORS * COLS * 3) * 100);
+    chip(SP.iFlame, fp + '%', fp >= 25 ? (blink ? '#ffffff' : '#ff3b5c') : fp >= 10 ? '#ff8a2a' : '#ffd23f', '#ff3b5c');
+    const lc = G.lichen === undefined ? LICHEN_MAX : G.lichen;
+    chip(SP.iLich, lc + '/' + LICHEN_MAX, lc === 0 ? (blink ? '#ff3b5c' : '#ffffff') : '#c8f09a', '#9bd36a');
+    const st = G.cells ? pumpStage() : 0;
+    chip(G.keeper ? SP.iKeeper : SP.iDeer, '', '#fff', G.keeper ? '#9bd36a' : '#d9a35e', 30, x => {
+      const pw = G.pump === undefined ? 1 : G.pump;
+      R(x, 8, 30, 10, '#2a1008'); R(x + 1, 9, 28 * pw, 8, ['#d9a35e', '#ffd23f', '#ff8a2a', '#ff3b5c'][st]);
+      if (st === 3 && blink) txt('Z', x + 11, 8.5, '#ffffff', 1.5);
+    });
+    const hoseOk = !G.cells || G.hoseOn;
+    if (G.fireman) chip(SP.iHelmet, Math.ceil(Math.max(0, G.fireman.time)), hoseOk ? '#ffd23f' : (blink ? '#ff3b5c' : '#ffffff'), '#ffd23f');
+    else chip(SP.iHyd, '', '#fff', hoseOk ? '#5fd36f' : '#ff3b5c', 8, x => {
+      if (hoseOk) { R(x + 1, 10, 6, 6, '#5fd36f'); R(x + 2, 11, 2, 2, '#c8ffd0'); } else if (blink) { txt('!', x + 1, 7.5, '#ff3b5c', 1.5); }
+    });
+    chip(SP.iNurse, G.nurseT > 0 ? Math.ceil(G.nurseT) : NURSE_COST, G.nurseT > 0 ? '#ff8fb0' : (G.gifts >= NURSE_COST ? '#ffd23f' : '#a08090'), '#ff8fb0');
+    const sLock = !G.cells || (G.level || 1) < SPK_LEVEL;
+    chip(SP.iSpk, sLock ? '--' : Math.round((G.tank || 0) * 100) + '%', sLock ? '#6a7898' : G.spk ? (blink ? '#ffffff' : '#4fa3ff') : (G.tank >= SPK_MIN ? '#8fd0ff' : '#ffd23f'), '#2f7bff');
+    chip(SP.iCannon, CANNON_COST, G.gifts >= CANNON_COST ? '#8fd0ff' : '#6a7898', '#8fd0ff');
+    for (const c of chips) c.w = 8 + (c.icon ? c.icon.width + 4 : 0) + (c.text ? txtW(c.text) : 0) + c.extraW + (c.text && c.extraW ? 4 : 0);
+    const tot = chips.reduce((n, c) => n + c.w, 0), gap = (W - 8 - tot) / (chips.length - 1);
+    let x = 4;
+    for (const c of chips) {
+      const cx = Math.round(x);
+      R(cx, 3, c.w, 20, '#22040a'); R(cx, 3, c.w, 1, c.accent); R(cx, 22, c.w, 1, '#0e0105');
+      let ix = cx + 4;
+      if (c.icon) { g.drawImage(c.icon, ix, Math.round(13 - c.icon.height / 2)); ix += c.icon.width + 4; }
+      if (c.text) ix = txt(c.text, ix, 7.75, c.col, 1.5, '#000000') + 5;
+      if (c.extra) c.extra(ix);
+      x += c.w + gap;
+    }
+  }
+
+  let lastT = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
+    lastT = now;
+    G.t += dt;
+    const t = G.t;
+    g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false;
+    const pbVis = G.state === 'PLAYING' || G.state === 'PAUSED' || G.state === 'CLEAR' ? 'visible' : 'hidden';
+    if (pauseBtn.style.visibility !== pbVis) pauseBtn.style.visibility = pbVis;
+    if (G.state !== 'PAUSED') bubOff += dt * (G.cells ? flowSpeed() : 60);
+    if (G.state === 'PLAYING' || G.state === 'CLEAR') {
+      pollGamepad();
+      handleHeld();
+      santaUpdate(dt);
+      if (G.state === 'PLAYING') { fireUpdate(dt); elvesUpdate(dt); cannonUpdate(dt); careUpdate(dt); }
+      levelCheck(dt);
+    } else if (G.state === 'FINALE') finaleUpdate(dt);
+    else if (G.state === 'PAUSED' || G.state === 'MENU') pollGamepad();
+    musicTick();
+    drawSky(t);
+    const fin = (G.state === 'FINALE' || G.state === 'CREDITS' || G.state === 'OVER') && G.fin;
+    if (fin) drawDawn();
+    drawBuilding(t);
+    if (fin) { drawWavers(t); drawFireworks(); }
+    if (G.cells) {
+      drawNurse(t);
+      drawStreet(t);
+      drawHoseToSanta(t);
+      drawAmbulance(t);
+      drawFireman(t);
+      drawKeeper(t);
+      drawElves(t);
+      if (fin) drawCast(t);
+      if (fin) { const b = finBow(); g.save(); g.translate(G.santa.x, FEET + 1); g.rotate(b); g.translate(-G.santa.x, -FEET - 1); drawSanta(t); g.restore(); }
+      else drawSanta(t);
+      drawArrows(t);
+      drawBoothFront();
+      drawCannonShot();
+      drawParts(G.state === 'PAUSED' ? 0 : dt);
+    } else { drawStreet(t); drawBoothFront(); }
+    drawPatientPanel(t, G.state === 'PAUSED' ? 0 : dt);
+    drawSnow(G.state === 'PAUSED' ? 0 : dt, t);
+    drawHud(t);
+  }
+
+  // =====================================================================
+  //  OVLÁDÁNÍ
+  // =====================================================================
+  const input = { dir: null, action: false, keyDirs: [], touchDir: null, padDir: null, padA: false, keyA: false, touchA: false };
+  let heldSince = 0;
+  function curDir() { return input.touchDir || input.padDir || input.keyDirs[input.keyDirs.length - 1] || null; }
+  function refreshAction() { input.action = input.keyA || input.touchA || input.padA; }
+  const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  function handleHeld() {
+    const d = curDir();
+    if (d && G.state === 'PLAYING') { const [dx, dy] = DIRV[d]; tryMove(dx, dy); }
+  }
+  function actionPressed() {
+    if (G.state !== 'PLAYING') return;
+    const s = G.santa;
+    if (s.mode === 'street' && SLOTS[s.slot].kind === 'cannon' && s.mt === 0) fireCannon();
+    if (s.mode === 'booth' && s.mt === 0) callNurse();
+    if (s.mode === 'street' && SLOTS[s.slot].kind === 'flowers' && s.mt === 0) buyFlowers();
+    if (s.mode === 'spk' && s.mt === 0) startSprinklers();
+    if (s.mode === 'fire' && s.mt === 0) callFireman();
+    if (s.mode === 'zoo' && s.mt === 0) callKeeper();
+    if (s.mode === 'street' && SLOTS[s.slot].kind === 'lichen' && s.mt === 0 && s.busy === 0 && !s.carrying && G.lichen === 0) buyLichen();
+  }
+  const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  window.addEventListener('keydown', e => {
+    auInit();
+    if (document.activeElement && document.activeElement.id === 'name-input') return;
+    const d = KEYMAP[e.code];
+    if (d) { e.preventDefault(); if (!input.keyDirs.includes(d)) input.keyDirs.push(d); if (G.state === 'PLAYING') { const [dx, dy] = DIRV[d]; tryMove(dx, dy); } else menuNav(d); return; }
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+      if (G.state === 'PLAYING') { e.preventDefault(); if (!input.keyA) { input.keyA = true; refreshAction(); actionPressed(); } return; }
+    }
+    if (e.code === 'KeyN') callNurse();
+    if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+    if (e.code === 'KeyM') setSound(!AU.on);
+  });
+  window.addEventListener('keyup', e => {
+    const d = KEYMAP[e.code];
+    if (d) input.keyDirs = input.keyDirs.filter(x => x !== d);
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') { input.keyA = false; refreshAction(); }
+  });
+  window.addEventListener('blur', () => { input.keyDirs = []; input.keyA = false; releaseTouch(); refreshAction(); if (G.state === 'PLAYING') togglePause(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (G.state === 'PLAYING') togglePause(); mxHold(true); }
+    else if (G.state !== 'PAUSED') mxHold(false);
+  });
+
+  // dotyk – se stejnými pojistkami proti „zaseknutí“ jako Santa Dash
+  const touchPtr = new Map();
+  const dpad = document.getElementById('pad-left');
+  function dirFromPoint(x, y) {
+    const r = dpad.getBoundingClientRect();
+    const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) < r.width * 0.1) return null;
+    return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+  }
+  function refreshTouch() {
+    let d = null, a = false;
+    touchPtr.forEach(v => { if (v.kind === 'dir' && v.dir) d = v.dir; if (v.kind === 'act') a = true; });
+    const changed = d !== input.touchDir;
+    input.touchDir = d; input.touchA = a; refreshAction();
+    document.querySelectorAll('.dpad button').forEach(b => b.classList.toggle('pressed', b.dataset.dir === d));
+    document.getElementById('btn-action').classList.toggle('pressed', a);
+    if (changed && d && G.state === 'PLAYING') { const [dx, dy] = DIRV[d]; tryMove(dx, dy); if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {} }
+  }
+  function releaseTouch() { touchPtr.clear(); refreshTouch(); }
+  dpad.addEventListener('pointerdown', e => {
+    e.preventDefault(); auInit();
+    try { dpad.setPointerCapture(e.pointerId); } catch (err) {}
+    touchPtr.set(e.pointerId, { kind: 'dir', dir: dirFromPoint(e.clientX, e.clientY) });
+    refreshTouch();
+  });
+  dpad.addEventListener('pointermove', e => {
+    const v = touchPtr.get(e.pointerId);
+    if (!v || v.kind !== 'dir') return;
+    const d = dirFromPoint(e.clientX, e.clientY);
+    if (d !== v.dir) { v.dir = d; refreshTouch(); }
+  });
+  const actBtn = document.getElementById('btn-action');
+  actBtn.addEventListener('pointerdown', e => {
+    e.preventDefault(); auInit();
+    try { actBtn.setPointerCapture(e.pointerId); } catch (err) {}
+    touchPtr.set(e.pointerId, { kind: 'act' });
+    refreshTouch(); actionPressed();
+  });
+  const endPtr = e => { if (touchPtr.delete(e.pointerId)) refreshTouch(); };
+  ['pointerup', 'pointercancel'].forEach(ev => window.addEventListener(ev, endPtr, true));
+  dpad.addEventListener('lostpointercapture', endPtr);
+  actBtn.addEventListener('lostpointercapture', endPtr);
+  const noTouches = e => { if (e.touches && e.touches.length === 0 && touchPtr.size) releaseTouch(); };
+  document.addEventListener('touchend', noTouches, { capture: true, passive: true });
+  document.addEventListener('touchcancel', noTouches, { capture: true, passive: true });
+  const pauseBtn = document.getElementById('btn-pause');
+  pauseBtn.addEventListener('click', () => togglePause());
+  [dpad, actBtn].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));
+
+  // gamepad (i ovladač k TV)
+  let padPrev = {};
+  function pollGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const p = pads && [...pads].find(x => x);
+    if (!p) { if (input.padDir || input.padA) { input.padDir = null; input.padA = false; refreshAction(); } return; }
+    const b = i => !!(p.buttons[i] && p.buttons[i].pressed);
+    const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    let d = null;
+    if (b(12) || ay < -0.5) d = 'up'; else if (b(13) || ay > 0.5) d = 'down'; else if (b(14) || ax < -0.5) d = 'left'; else if (b(15) || ax > 0.5) d = 'right';
+    if (d !== input.padDir) { input.padDir = d; if (d) { if (G.state === 'PLAYING') { const [dx, dy] = DIRV[d]; tryMove(dx, dy); } else menuNav(d); } }
+    const a = b(0);
+    if (a && !padPrev.a) { auInit(); if (G.state === 'PLAYING') actionPressed(); else menuOk(); }
+    input.padA = a; refreshAction();
+    if ((b(2) || b(3)) && !padPrev.n) callNurse();
+    if (b(9) && !padPrev.s) togglePause();
+    padPrev = { a, n: b(2) || b(3), s: b(9) };
+  }
+
+  // =====================================================================
+  //  ROZVRŽENÍ NA OBRAZOVCE (telefon, tablet, počítač)
+  // =====================================================================
+  const IS_TOUCH = (matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+  if (IS_TOUCH) document.body.classList.add('touch');
+  function layout() {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const ratio = W / H;
+    let cw, ch, cx, cy;
+    const pr = document.getElementById('pad-right'), pl = dpad, pb = document.getElementById('btn-pause');
+    if (!IS_TOUCH) {
+      const sc = Math.min((vw - 20) / W, (vh - 20) / H);
+      const k = sc >= 2 ? Math.floor(sc) : sc;
+      cw = W * k; ch = H * k;
+      cx = (vw - cw) / 2; cy = (vh - ch) / 2;
+      if (vw - cx - cw >= 54) { pb.style.left = (cx + cw + 6) + 'px'; pb.style.top = (cy + 2) + 'px'; }
+      else { pb.style.left = (cx + cw - 50) + 'px'; pb.style.top = (cy + ch - 50) + 'px'; }
+    } else if (vw >= vh) {
+      // na šířku: ovládání po stranách
+      const side = Math.max(112, Math.min(190, vw * 0.16));
+      cw = Math.min(vw - 2 * side - 16, (vh - 12) * ratio); ch = cw / ratio;
+      cx = (vw - cw) / 2; cy = Math.max(6, (vh - ch) / 2);
+      const dp = Math.min(side - 12, vh * 0.42, 190);
+      pl.style.setProperty('--dp', dp + 'px');
+      pl.style.left = Math.max(8, (cx - dp) / 2) + 'px'; pl.style.top = (vh - dp - Math.max(14, vh * 0.06)) + 'px';
+      pr.style.setProperty('--dp', dp + 'px'); pr.style.setProperty('--bw', dp + 'px');
+      pr.style.left = (cx + cw + Math.max(4, (vw - cx - cw - dp) / 2)) + 'px'; pr.style.top = (vh - dp - Math.max(14, vh * 0.06)) + 'px';
+      pb.style.left = (vw - 54) + 'px'; pb.style.top = '10px';
+    } else {
+      // na výšku: hra nahoře, ovládání pod ní
+      cw = vw - 12; ch = cw / ratio;
+      cx = 6; cy = Math.max(8, vh * 0.06);
+      const dp = Math.min(vw * 0.42, vh - cy - ch - 40, 220);
+      pl.style.setProperty('--dp', dp + 'px');
+      pl.style.left = (vw * 0.05) + 'px'; pl.style.top = (cy + ch + (vh - cy - ch - dp) / 2) + 'px';
+      pr.style.setProperty('--dp', dp + 'px'); pr.style.setProperty('--bw', dp + 'px');
+      pr.style.left = (vw * 0.95 - dp) + 'px'; pr.style.top = (cy + ch + (vh - cy - ch - dp) / 2) + 'px';
+      pb.style.left = (vw - 54) + 'px'; pb.style.top = (cy + ch + 8) + 'px';
+    }
+    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    cv.style.left = cx + 'px'; cv.style.top = cy + 'px';
+    const bn = document.getElementById('banner');
+    bn.style.left = (cx + cw * 0.08) + 'px'; bn.style.width = (cw * 0.84) + 'px'; bn.style.top = (cy + ch * 0.36) + 'px';
+  }
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', () => setTimeout(layout, 200));
+
+  // =====================================================================
+  //  OBRAZOVKY A REKORDY
+  // =====================================================================
+  const $ = id => document.getElementById(id);
+  let bannerTimer = 0;
+  function banner(html, ms, big) {
+    const b = $('banner');
+    b.innerHTML = html; b.classList.add('show'); b.classList.toggle('big', !!big);
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => b.classList.remove('show'), ms || 2000);
+  }
+  function show(id) {
+    ['scr-menu', 'scr-help', 'scr-rec', 'scr-pause', 'scr-over', 'scr-credits'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+    focusFirst();
+  }
+  let helpFrom = 'scr-menu';
+  function togglePause() {
+    if (G.state === 'PLAYING') { G.state = 'PAUSED'; sprayHiss(false, 0); releaseTouch(); mxHold(true); show('scr-pause'); }
+    else if (G.state === 'PAUSED') { G.state = 'PLAYING'; mxHold(false); show(null); }
+  }
+  function loadRec() { try { return JSON.parse(localStorage.getItem('santaFire.records.v1') || '[]'); } catch (e) { return []; } }
+  function saveRec(list) { try { localStorage.setItem('santaFire.records.v1', JSON.stringify(list)); } catch (e) {} }
+  function renderRec() {
+    const list = loadRec();
+    $('rec-table').innerHTML = list.length
+      ? list.map((r, i) => `<tr><td>${i + 1}.</td><td>${escapeHtml(r.name)}</td><td>${TXT.lvShort}${r.level}</td><td>${r.score}</td></tr>`).join('')
+      : `<tr><td>${TXT.noRec}</td></tr>`;
+  }
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function qualifies(score) { const l = loadRec(); return score > 0 && (l.length < 10 || score > l[l.length - 1].score); }
+  function showOver(win) {
+    $('scr-over').querySelector('h2').textContent = win === true ? TXT.winTitle : TXT.over;
+    $('over-text').innerHTML = win === true ? TXT.win(G.score) : TXT.evac(G.score, G.level);
+    const q = qualifies(G.score);
+    $('over-name').classList.toggle('hidden', !q);
+    $('over-name').style.display = q ? '' : 'none';
+    if (q) { try { $('name-input').value = localStorage.getItem('santaFire.name') || ''; } catch (e) {} }
+    show('scr-over');
+    if (q && !IS_TOUCH) setTimeout(() => $('name-input').focus(), 100);
+  }
+  function saveScore() {
+    const name = ($('name-input').value || '').trim().slice(0, 12) || 'Santa';
+    try { localStorage.setItem('santaFire.name', name); } catch (e) {}
+    const l = loadRec(); l.push({ name, score: G.score, level: G.level });
+    l.sort((a, b) => b.score - a.score); saveRec(l.slice(0, 10));
+    $('over-name').style.display = 'none';
+    renderRec(); show('scr-rec');
+  }
+  function begin() { auInit(); show(null); startGame(); }
+  $('m-start').addEventListener('click', begin);
+  $('cr-skip').addEventListener('click', () => finishCredits());
+  $('m-help').addEventListener('click', () => { helpFrom = 'scr-menu'; show('scr-help'); });
+  $('m-rec').addEventListener('click', () => { renderRec(); show('scr-rec'); });
+  $('m-sound').addEventListener('click', () => { auInit(); setSound(!AU.on); });
+  $('h-back').addEventListener('click', () => show(helpFrom));
+  $('r-back').addEventListener('click', () => show('scr-menu'));
+  $('p-resume').addEventListener('click', () => togglePause());
+  $('p-sound').addEventListener('click', () => setSound(!AU.on));
+  $('p-help').addEventListener('click', () => { helpFrom = 'scr-pause'; show('scr-help'); });
+  $('p-menu').addEventListener('click', () => { G.state = 'MENU'; mxPlay(null); G.cells = null; show('scr-menu'); });
+  $('o-again').addEventListener('click', begin);
+  $('o-menu').addEventListener('click', () => { G.state = 'MENU'; mxPlay(null); G.cells = null; show('scr-menu'); });
+  $('o-save').addEventListener('click', saveScore);
+  $('name-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveScore(); e.stopPropagation(); });
+
+  // ovládání menu šipkami / ovladačem
+  function visibleBtns() { const s = document.querySelector('.screen:not(.hidden)'); return s ? [...s.querySelectorAll('.btn')].filter(b => b.offsetParent) : []; }
+  function focusFirst() { const b = visibleBtns(); if (b.length && !IS_TOUCH) b[0].focus(); }
+  function menuNav(d) {
+    const b = visibleBtns(); if (!b.length) return;
+    let i = b.indexOf(document.activeElement);
+    if (d === 'up') i = i <= 0 ? b.length - 1 : i - 1;
+    if (d === 'down') i = (i + 1) % b.length;
+    b[Math.max(0, i)].focus();
+  }
+  function menuOk() { const a = document.activeElement; if (a && a.classList.contains('btn')) a.click(); else { const b = visibleBtns(); if (b[0]) b[0].click(); } }
+
+  // texty podle jazyka
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-t]').forEach(el => { el.innerHTML = TXT[el.dataset.t]; });
+  $('help-text').innerHTML = TXT.helpHtml;
+  $('lang-link').textContent = TXT.langLink; $('lang-link').href = TXT.langHref;
+  setSound(AU.on);
+  buildSprites();
+  layout();
+  show('scr-menu');
+  requestAnimationFrame(frame);
+  window.__fire = { G, SP, MX, mus, startFinale, startCredits, callKeeper, callFireman, buyFlowers, DOOR_X, shootArrow, pumpStage, startSprinklers, SPK_F, placeSanta, pressure, buyLichen, BOOTH_F, startGame, tryMove, input, refreshAction, fireCannon, callNurse, extinguish, levelCfg, SLOTS, togglePause, actionPressed };
+  </script>
+  <script>
+    // Webová aplikace: ikona na ploše a hraní bez internetu
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  </script>
+</body>
+</html>
