@@ -40,6 +40,31 @@
     .dpad [data-dir="down"] { left: 33%; bottom: 0; }
     .dpad [data-dir="left"] { left: 0; top: 33%; }
     .dpad [data-dir="right"] { right: 0; top: 33%; }
+    /* kříž z jednoho kusu (výchozí) */
+    .cross { position: absolute; inset: 0; display: none; perspective: calc(var(--dp) * 3); }
+    body.padcross .cross { display: block; }
+    body.padcross .dpad button { display: none; }
+    .cross .body { position: absolute; inset: 0; transition: transform 0.05s; transform-style: preserve-3d; }
+    .cross .arm {
+      position: absolute; background: linear-gradient(160deg, #ffb35c, #e0731c 55%, #a84b0c);
+      border: 3px solid #1a0f06; border-radius: 9%;
+      box-shadow: 0 5px 0 #5a2a05, inset 0 2px 0 rgba(255,255,255,0.35);
+    }
+    .cross .arm.v { left: 33%; width: 34%; top: 0; height: 100%; }
+    .cross .arm.h { top: 33%; height: 34%; left: 0; width: 100%; }
+    .cross .fill { position: absolute; left: 34.5%; top: 34.5%; width: 31%; height: 31%; background: #e0731c; }
+    .cross .hub { position: absolute; left: 42%; top: 42%; width: 16%; height: 16%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #c45f12, #8a3e08); box-shadow: inset 0 2px 3px rgba(0,0,0,0.4); }
+    .cross .tri { position: absolute; color: #4a2205; font-size: calc(var(--dp) * 0.11); line-height: 1; transform: translate(-50%, -50%); pointer-events: none; }
+    .cross .tri.up { left: 50%; top: 14%; } .cross .tri.down { left: 50%; top: 86%; }
+    .cross .tri.left { left: 14%; top: 50%; } .cross .tri.right { left: 86%; top: 50%; }
+    .cross .hl { position: absolute; background: rgba(255,255,255,0.28); border-radius: 9%; display: none; pointer-events: none; }
+    .cross .hl.on { display: block; }
+    .cross .hl.up { left: 34.5%; top: 1%; width: 31%; height: 33%; } .cross .hl.down { left: 34.5%; bottom: 1%; width: 31%; height: 33%; }
+    .cross .hl.left { top: 34.5%; left: 1%; height: 31%; width: 33%; } .cross .hl.right { top: 34.5%; right: 1%; height: 31%; width: 33%; }
+    .cross.d-up .body { transform: rotateX(12deg); } .cross.d-down .body { transform: rotateX(-12deg); }
+    .cross.d-left .body { transform: rotateY(-12deg); } .cross.d-right .body { transform: rotateY(12deg); }
+    .touchonly { display: none !important; }
+    body.touch .touchonly { display: block !important; }
     .btns { width: var(--bw); height: var(--dp); }
     .abtn {
       position: absolute; border: 3px solid #0a1a33; border-radius: 50%;
@@ -143,6 +168,11 @@
     <button type="button" data-dir="left">◀</button>
     <button type="button" data-dir="right">▶</button>
     <button type="button" data-dir="down">▼</button>
+    <div class="cross" id="cross"><div class="body">
+      <div class="arm v"></div><div class="arm h"></div><div class="fill"></div><div class="hub"></div>
+      <span class="tri up">▲</span><span class="tri down">▼</span><span class="tri left">◀</span><span class="tri right">▶</span>
+      <span class="hl up"></span><span class="hl down"></span><span class="hl left"></span><span class="hl right"></span>
+    </div></div>
   </div>
   <div class="pad btns" id="pad-right">
     <button type="button" class="abtn" id="btn-action">💦</button>
@@ -157,6 +187,7 @@
       <button type="button" class="btn" id="m-help" data-t="help"></button>
       <button type="button" class="btn" id="m-rec" data-t="records"></button>
       <button type="button" class="btn" id="m-sound"></button>
+      <button type="button" class="btn touchonly" id="m-pad"></button>
       <a class="lang" id="lang-link"></a>
     </div>
   </div>
@@ -179,6 +210,7 @@
       <h2 data-t="paused"></h2>
       <button type="button" class="btn primary" id="p-resume" data-t="resume"></button>
       <button type="button" class="btn" id="p-sound"></button>
+      <button type="button" class="btn touchonly" id="p-pad"></button>
       <button type="button" class="btn" id="p-help" data-t="help"></button>
       <button type="button" class="btn" id="p-menu" data-t="toMenu"></button>
     </div>
@@ -270,14 +302,14 @@
   //  nápad a testování: George Rescator (Jiri Smejc), program: Claude
   // =====================================================================
   const LANG = 'cs' === 'en' ? 'en' : 'cs';
-  const VERSION = '1.0';
+  const VERSION = '1.1';
   const TXT = {
     cs: {
       sub: 'Santova hasičská brigáda<br>Uhas vánoční nemocnici!',
       start: '▶ HRÁT', help: '❓ Jak hrát', records: '🏆 Rekordy', back: '✔ Zpět',
       paused: 'PAUZA', resume: '▶ Pokračovat', toMenu: '☰ Hlavní menu', again: '↻ Hrát znovu',
       over: 'KONEC HRY', save: 'Uložit', newRecord: 'Nový rekord! Zadej jméno:',
-      soundOn: '🔊 Zvuk: zapnutý', soundOff: '🔇 Zvuk: vypnutý',
+      soundOn: '🔊 Zvuk: zapnutý', soundOff: '🔇 Zvuk: vypnutý', padCross: '✚ Ovládání: kříž', padArrows: '▲ Ovládání: šipky',
       langLink: '🇬🇧 English version', langHref: 'en/',
       noRec: 'Zatím žádné rekordy.', lvShort: 'L',
       levelStart: (n, m) => `LEVEL ${n}<br><small>Skřítci mají ${m} sirek. Hasit!</small>`,
@@ -349,7 +381,7 @@
       start: '▶ PLAY', help: '❓ How to play', records: '🏆 High scores', back: '✔ Back',
       paused: 'PAUSED', resume: '▶ Resume', toMenu: '☰ Main menu', again: '↻ Play again',
       over: 'GAME OVER', save: 'Save', newRecord: 'New high score! Enter your name:',
-      soundOn: '🔊 Sound: on', soundOff: '🔇 Sound: off',
+      soundOn: '🔊 Sound: on', soundOff: '🔇 Sound: off', padCross: '✚ Controls: cross', padArrows: '▲ Controls: arrows',
       langLink: '🇨🇿 Česká verze', langHref: '../',
       noRec: 'No high scores yet.', lvShort: 'L',
       levelStart: (n, m) => `LEVEL ${n}<br><small>The elves have ${m} matches. Go!</small>`,
@@ -2786,7 +2818,10 @@
   const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   function handleHeld() {
     const d = curDir();
-    if (d && G.state === 'PLAYING') { const [dx, dy] = DIRV[d]; tryMove(dx, dy); }
+    if (d && G.state === 'PLAYING') {
+      if (input.touchDir === d && !input.keyDirs.length && !input.padDir && performance.now() - (input.touchSince || 0) < 260) return;
+      const [dx, dy] = DIRV[d]; tryMove(dx, dy);
+    }
   }
   function actionPressed() {
     if (G.state !== 'PLAYING') return;
@@ -2838,6 +2873,10 @@
     const changed = d !== input.touchDir;
     input.touchDir = d; input.touchA = a; refreshAction();
     document.querySelectorAll('.dpad button').forEach(b => b.classList.toggle('pressed', b.dataset.dir === d));
+    const cr = document.getElementById('cross');
+    cr.className = 'cross' + (d ? ' d-' + d : '');
+    cr.querySelectorAll('.hl').forEach(h => h.classList.toggle('on', !!d && h.classList.contains(d)));
+    if (changed) input.touchSince = performance.now();
     document.getElementById('btn-action').classList.toggle('pressed', a);
     if (changed && d && G.state === 'PLAYING') { const [dx, dy] = DIRV[d]; tryMove(dx, dy); if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {} }
   }
@@ -2868,6 +2907,18 @@
   const noTouches = e => { if (e.touches && e.touches.length === 0 && touchPtr.size) releaseTouch(); };
   document.addEventListener('touchend', noTouches, { capture: true, passive: true });
   document.addEventListener('touchcancel', noTouches, { capture: true, passive: true });
+  let padMode = 'cross';
+  try { padMode = localStorage.getItem('santaFire.pad') || 'cross'; } catch (e) {}
+  function setPad(m) {
+    padMode = m;
+    try { localStorage.setItem('santaFire.pad', m); } catch (e) {}
+    document.body.classList.toggle('padcross', m === 'cross');
+    const lab = m === 'cross' ? TXT.padCross : TXT.padArrows;
+    document.getElementById('m-pad').textContent = lab; document.getElementById('p-pad').textContent = lab;
+  }
+  document.getElementById('m-pad').addEventListener('click', () => setPad(padMode === 'cross' ? 'arrows' : 'cross'));
+  document.getElementById('p-pad').addEventListener('click', () => setPad(padMode === 'cross' ? 'arrows' : 'cross'));
+  setPad(padMode);
   const pauseBtn = document.getElementById('btn-pause');
   pauseBtn.addEventListener('click', () => togglePause());
   [dpad, actBtn].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));
