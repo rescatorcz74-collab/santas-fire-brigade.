@@ -271,7 +271,7 @@
         <div class="cr-row"><span>Offline Play</span><span>Service Worker</span></div>
         <div class="cr-row"><span>Updates</span><span>Automatic · Over the Air</span></div>
         <div class="cr-row"><span>Release Engineering</span><span>Claude &amp; Jiri Smejc</span></div>
-        <div class="cr-list cr-small">Every update published to GitHub reaches all players automatically.<br>Version 1.6</div>
+        <div class="cr-list cr-small">Every update published to GitHub reaches all players automatically.<br>Version 1.7</div>
 
         <div class="cr-head">— INSPIRED BY —</div>
         <div class="cr-list">GAME &amp; WATCH · MICKEY &amp; DONALD<br><span class="cr-small">© 1982 Nintendo</span></div>
@@ -314,7 +314,7 @@
   //  nápad a testování: George Rescator (Jiri Smejc), program: Claude
   // =====================================================================
   const LANG = 'cs' === 'en' ? 'en' : 'cs';
-  const VERSION = '1.6';
+  const VERSION = '1.7';
   const TXT = {
     cs: {
       sub: 'Santova hasičská brigáda<br>Uhas vánoční nemocnici!',
@@ -475,60 +475,75 @@
   const MUSIC_VOL = 0.6;
   const TRACK_VOL = { hol: 0.5, frost: 0.5, vic: 1 };   // skladby v levelech tišeji, závěrečná naplno
   const LEVEL_TRACKS = ['hol', 'frost', 'chip'];   // level 1, 2, 3, pak znovu dokola
-  const MX = { gain: null, tr: {}, cur: null, ok: false };
+  // Hudba se dekóduje a hraje přímo zvukovým systémem (WebAudio). Na iPhonu tak po prvním dotyku
+  // hraje i při změně levelu – přehrávač <audio> by tam bez dotyku nezačal a hru brzdil.
+  const MX = { gain: null, buf: {}, play: null, cur: null, ok: false, token: 0 };
   function mxInit() {
     const SRC = MUSIC_SRC || MUSIC_B64;
     if (MX.gain || !AU.ctx || !SRC) return;
     try {
       MX.gain = AU.ctx.createGain(); MX.gain.gain.value = MUSIC_VOL; MX.gain.connect(AU.master);
-      for (const k in SRC) {
-        let url = SRC[k];
-        if (!MUSIC_SRC) {
-          const bin = atob(SRC[k]), u = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-          url = URL.createObjectURL(new Blob([u], { type: 'audio/mpeg' }));
-        }
-        const el = new Audio(url);
-        el.loop = true; el.preload = 'auto';
-        const gn = AU.ctx.createGain(); gn.gain.value = 0;
-        AU.ctx.createMediaElementSource(el).connect(gn); gn.connect(MX.gain);
-        const rec = { el, gn, want: false };
-        MX.tr[k] = rec;
-        // odemknutí přehrávání (iPhone/iPad) – musí proběhnout při dotyku/kliknutí
-        el.muted = true;
-        const pr = el.play();
-        const done = () => { el.muted = false; if (!rec.want) { el.pause(); el.currentTime = 0; } };
-        if (pr && pr.then) pr.then(done, done); else done();
-      }
       MX.ok = true;
     } catch (e) { MX.ok = false; }
   }
-  function mxStop(rec) {
-    if (!rec) return;
-    rec.want = false;
+  function mxData(k) {
+    if (MUSIC_SRC) return fetch(MUSIC_SRC[k]).then(r => { if (!r.ok) throw new Error('music'); return r.arrayBuffer(); });
+    return new Promise(res => {
+      const bin = atob(MUSIC_B64[k]), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      res(u.buffer);
+    });
+  }
+  function mxDecode(ab) {
+    return new Promise((res, rej) => { const p = AU.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+  }
+  function mxStart(p, off, fade) {
+    const src = AU.ctx.createBufferSource(), gn = AU.ctx.createGain();
+    src.buffer = MX.buf[p.k]; src.loop = true;
+    const t = AU.ctx.currentTime, vol = TRACK_VOL[p.k] || 1;
+    gn.gain.setValueAtTime(fade ? 0 : vol, t);
+    if (fade) gn.gain.linearRampToValueAtTime(vol, t + 0.6);
+    src.connect(gn); gn.connect(MX.gain);
+    src.start(0, off % p.dur);
+    p.src = src; p.gn = gn; p.startAt = t; p.off = off;
+  }
+  function mxPos(p) { return (p.off + AU.ctx.currentTime - p.startAt) % p.dur; }
+  function mxFadeOut(p) {
+    if (!p || !p.src) return;
     const t = AU.ctx.currentTime;
-    rec.gn.gain.cancelScheduledValues(t); rec.gn.gain.setValueAtTime(rec.gn.gain.value, t); rec.gn.gain.linearRampToValueAtTime(0, t + 0.8);
-    setTimeout(() => { if (!rec.want) rec.el.pause(); }, 900);
+    p.gn.gain.cancelScheduledValues(t); p.gn.gain.setValueAtTime(p.gn.gain.value, t); p.gn.gain.linearRampToValueAtTime(0, t + 0.7);
+    try { p.src.stop(t + 0.75); } catch (e) {}
+    p.src = null;
   }
   // k = 'hol' | 'frost' | 'vic' | 'chip' (8bitová melodie) | null (ticho)
   function mxPlay(k) {
     if (k !== 'chip' && k !== null && !MX.ok) k = 'chip';
     if (MX.cur === k) return;
-    if (MX.cur && MX.cur !== 'chip') mxStop(MX.tr[MX.cur]);
+    if (MX.play) { mxFadeOut(MX.play); MX.play = null; }
     mus.on = k === 'chip';
     MX.cur = k;
-    if (!k || k === 'chip') return;
-    const rec = MX.tr[k];
-    rec.want = true; rec.el.muted = false;
-    try { rec.el.currentTime = 0; } catch (e) {}
-    const t = AU.ctx.currentTime;
-    rec.gn.gain.cancelScheduledValues(t); rec.gn.gain.setValueAtTime(0, t); rec.gn.gain.linearRampToValueAtTime(TRACK_VOL[k] || 1, t + 0.6);
-    const pr = rec.el.play(); if (pr && pr.catch) pr.catch(() => {});
+    const token = ++MX.token;
+    if (!k || k === 'chip') { MX.buf = {}; return; }
+    const go = () => {
+      if (token !== MX.token || MX.cur !== k) return;
+      const p = { k, dur: MX.buf[k].duration, src: null };
+      MX.play = p;
+      if (G.state === 'PAUSED' || document.hidden) { p.off = 0; return; }
+      mxStart(p, 0, true);
+    };
+    if (MX.buf[k]) { go(); return; }
+    mxData(k).then(mxDecode).then(buf => {
+      // v paměti držíme jen právě hranou skladbu
+      MX.buf = { [k]: buf };
+      go();
+    }).catch(() => { if (token === MX.token) { MX.cur = 'chip'; mus.on = true; } });
   }
   function mxHold(hold) {
-    const rec = MX.cur && MX.cur !== 'chip' ? MX.tr[MX.cur] : null;
-    if (!rec) return;
-    if (hold) rec.el.pause(); else { const pr = rec.el.play(); if (pr && pr.catch) pr.catch(() => {}); }
+    const p = MX.play;
+    if (!p || !AU.ctx) return;
+    if (hold) {
+      if (p.src) { p.off = mxPos(p); try { p.src.stop(); } catch (e) {} p.src = null; }
+    } else if (!p.src && MX.buf[p.k]) mxStart(p, p.off || 0, true);
   }
   function auInit() {
     if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); mxInit(); return; }

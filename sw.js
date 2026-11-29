@@ -1,6 +1,6 @@
 // Service worker – díky němu hra funguje i bez internetu a dá se přidat na plochu.
 // Při každé nové verzi stačí změnit číslo verze, aby si telefony stáhly novinky.
-const CACHE = 'santas-fire-brigade-v1.6';
+const CACHE = 'santas-fire-brigade-v1.7';
 const CORE = [
   './',
   './index.html',
