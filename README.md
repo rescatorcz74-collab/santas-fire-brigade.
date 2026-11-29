@@ -1,7 +1,7 @@
 # 🚒 Santa's Fire Brigade 🎅
 
 Vánoční osmibitová hra inspirovaná Game & Watch *Mickey & Donald*. Santa hasí hořící nemocnici,
-skřítci se sirkami a lučištníci se zápalnými šípy mu to nedělají lehké. 20 levelů, česky i anglicky. Verze 1.5.
+skřítci se sirkami a lučištníci se zápalnými šípy mu to nedělají lehké. 20 levelů, česky i anglicky. Verze 1.6.
 
 - **Česky:** `https://VAS-UZIVATEL.github.io/santas-fire-brigade/`
 - **Anglicky:** `https://VAS-UZIVATEL.github.io/santas-fire-brigade/en/`
