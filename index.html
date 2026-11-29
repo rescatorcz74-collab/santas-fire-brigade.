@@ -262,6 +262,17 @@
         <div class="cr-row"><span>First to Reach Level 20</span><span>Jiri Smejc</span></div>
         <div class="cr-row"><span>Tireless Test Bot</span><span>Claude</span></div>
 
+        <div class="cr-head">— PLATFORMS &amp; DELIVERY —</div>
+        <div class="cr-row"><span>Web App (PWA)</span><span>iPhone · iPad · Android · PC</span></div>
+        <div class="cr-row"><span>Optimized for</span><span>Tablets · Android TV</span></div>
+        <div class="cr-row"><span>Touch Controls</span><span>Cross · Arrows · Action Button</span></div>
+        <div class="cr-row"><span>TV Remote &amp; Gamepad</span><span>Supported</span></div>
+        <div class="cr-row"><span>Hosting</span><span>GitHub Pages</span></div>
+        <div class="cr-row"><span>Offline Play</span><span>Service Worker</span></div>
+        <div class="cr-row"><span>Updates</span><span>Automatic · Over the Air</span></div>
+        <div class="cr-row"><span>Release Engineering</span><span>Claude &amp; Jiri Smejc</span></div>
+        <div class="cr-list cr-small">Every update published to GitHub reaches all players automatically.<br>Version 1.5</div>
+
         <div class="cr-head">— INSPIRED BY —</div>
         <div class="cr-list">GAME &amp; WATCH · MICKEY &amp; DONALD<br><span class="cr-small">© 1982 Nintendo</span></div>
 
@@ -303,14 +314,14 @@
   //  nápad a testování: George Rescator (Jiri Smejc), program: Claude
   // =====================================================================
   const LANG = 'cs' === 'en' ? 'en' : 'cs';
-  const VERSION = '1.2';
+  const VERSION = '1.5';
   const TXT = {
     cs: {
       sub: 'Santova hasičská brigáda<br>Uhas vánoční nemocnici!',
       start: '▶ HRÁT', help: '❓ Jak hrát', records: '🏆 Rekordy', back: '✔ Zpět',
       paused: 'PAUZA', resume: '▶ Pokračovat', toMenu: '☰ Hlavní menu', again: '↻ Hrát znovu',
       over: 'KONEC HRY', save: 'Uložit', newRecord: 'Nový rekord! Zadej jméno:',
-      credits: '🎬 Titulky', soundOn: '🔊 Zvuk: zapnutý', soundOff: '🔇 Zvuk: vypnutý', padCross: '✚ Ovládání: kříž', padArrows: '▲ Ovládání: šipky',
+      notchTip: '📱 Tip: otoč telefon tak, aby byl výřez s kamerou<br>vpravo u tlačítka 💦 – kříž bude mít víc místa.', credits: '🎬 Titulky', soundOn: '🔊 Zvuk: zapnutý', soundOff: '🔇 Zvuk: vypnutý', padCross: '✚ Ovládání: kříž', padArrows: '▲ Ovládání: šipky',
       langLink: '🇬🇧 English version', langHref: 'en/',
       noRec: 'Zatím žádné rekordy.', lvShort: 'L',
       levelStart: (n, m) => `LEVEL ${n}<br><small>Skřítci mají ${m} sirek. Hasit!</small>`,
@@ -375,14 +386,15 @@
         <li>Zdraví pacientů se mezi levely <b>neobnovuje</b> – vrátit ho na 100 % umí jen sestra.</li>
         <li>Hra má <b>20 levelů</b>. Kdo dohraje 20. level, zachránil všechny pacienty.</li>
         <li>Level skončí, když skřítkům dojdou <b>sirky</b> a šípy a nic nehoří.</li>
-        <li>Klávesy: šipky/WASD pohyb · mezerník akce · P pauza · M zvuk.</li></ul>`
+        <li>Klávesy: šipky/WASD pohyb · mezerník akce · P pauza · M zvuk.</li>
+        <li>Telefon: vlevo kříž, vpravo 💦. Na iPhonu s výřezem pro kameru drž telefon naležato tak, aby byl <b>výřez vpravo</b> (na straně tlačítka 💦) – kříž pak má víc místa a herní plocha je větší. V pauze si můžeš kříž přepnout na rozdělené šipky.</li></ul>`
     },
     en: {
       sub: 'Put out the fire<br>at the Christmas hospital!',
       start: '▶ PLAY', help: '❓ How to play', records: '🏆 High scores', back: '✔ Back',
       paused: 'PAUSED', resume: '▶ Resume', toMenu: '☰ Main menu', again: '↻ Play again',
       over: 'GAME OVER', save: 'Save', newRecord: 'New high score! Enter your name:',
-      credits: '🎬 Credits', soundOn: '🔊 Sound: on', soundOff: '🔇 Sound: off', padCross: '✚ Controls: cross', padArrows: '▲ Controls: arrows',
+      notchTip: '📱 Tip: turn your phone so the camera notch is<br>on the right by the 💦 button – the cross gets more room.', credits: '🎬 Credits', soundOn: '🔊 Sound: on', soundOff: '🔇 Sound: off', padCross: '✚ Controls: cross', padArrows: '▲ Controls: arrows',
       langLink: '🇨🇿 Česká verze', langHref: '../',
       noRec: 'No high scores yet.', lvShort: 'L',
       levelStart: (n, m) => `LEVEL ${n}<br><small>The elves have ${m} matches. Go!</small>`,
@@ -447,7 +459,8 @@
         <li>The patients' health is <b>not restored</b> between levels – only the nurse can bring it back to 100 %.</li>
         <li>The game has <b>20 levels</b>. Finish level 20 and you have saved all the patients.</li>
         <li>A level ends when the elves run out of <b>matches</b> and arrows and nothing is burning.</li>
-        <li>Keys: arrows/WASD move · space action · P pause · M sound.</li></ul>`
+        <li>Keys: arrows/WASD move · space action · P pause · M sound.</li>
+        <li>Phone: cross on the left, 💦 on the right. On an iPhone with a camera notch, hold it sideways with the <b>notch on the right</b> (the 💦 side) – the cross gets more room and the game area is bigger. In the pause menu you can switch the cross to separate arrows.</li></ul>`
     }
   }[LANG];
 
@@ -460,6 +473,7 @@
   const MUSIC_B64 = /*MUSIC*/null;
   const MUSIC_SRC = {"hol": "music/holiday.mp3", "frost": "music/frost.mp3", "vic": "music/victory.mp3"};     // ve verzi pro GitHub: samostatné soubory ve složce music/
   const MUSIC_VOL = 0.6;
+  const TRACK_VOL = { hol: 0.5, frost: 0.5, vic: 1 };   // skladby v levelech tišeji, závěrečná naplno
   const LEVEL_TRACKS = ['hol', 'frost', 'chip'];   // level 1, 2, 3, pak znovu dokola
   const MX = { gain: null, tr: {}, cur: null, ok: false };
   function mxInit() {
@@ -508,7 +522,7 @@
     rec.want = true; rec.el.muted = false;
     try { rec.el.currentTime = 0; } catch (e) {}
     const t = AU.ctx.currentTime;
-    rec.gn.gain.cancelScheduledValues(t); rec.gn.gain.setValueAtTime(0, t); rec.gn.gain.linearRampToValueAtTime(1, t + 0.6);
+    rec.gn.gain.cancelScheduledValues(t); rec.gn.gain.setValueAtTime(0, t); rec.gn.gain.linearRampToValueAtTime(TRACK_VOL[k] || 1, t + 0.6);
     const pr = rec.el.play(); if (pr && pr.catch) pr.catch(() => {});
   }
   function mxHold(hold) {
@@ -1368,6 +1382,7 @@
     placeSanta();
     G.state = 'PLAYING';
     banner(TXT.levelStart(G.level, cfg.m), 2600, true);
+    if (IS_TOUCH) showNotchTip();
     mxPlay(LEVEL_TRACKS[(G.level - 1) % LEVEL_TRACKS.length]);
   }
 
@@ -2956,6 +2971,7 @@
     const ratio = W / H;
     let cw, ch, cx, cy;
     const pr = document.getElementById('pad-right'), pl = dpad, pb = document.getElementById('btn-pause');
+    const ins = safeInsets();
     if (!IS_TOUCH) {
       const sc = Math.min((vw - 20) / W, (vh - 20) / H);
       const k = sc >= 2 ? Math.floor(sc) : sc;
@@ -2964,16 +2980,27 @@
       if (vw - cx - cw >= 54) { pb.style.left = (cx + cw + 6) + 'px'; pb.style.top = (cy + 2) + 'px'; }
       else { pb.style.left = (cx + cw - 50) + 'px'; pb.style.top = (cy + ch - 50) + 'px'; }
     } else if (vw >= vh) {
-      // na šířku: ovládání po stranách
-      const side = Math.max(112, Math.min(190, vw * 0.16));
-      cw = Math.min(vw - 2 * side - 16, (vh - 12) * ratio); ch = cw / ratio;
-      cx = (vw - cw) / 2; cy = Math.max(6, (vh - ch) / 2);
-      const dp = Math.min(side - 12, vh * 0.42, 190);
+      // na šířku: kříž vlevo, akční tlačítko vpravo uprostřed výšky
+      // výřez s kamerou (iPhone) je jen na jedné straně – podle natočení telefonu
+      let nl = ins.l, nr = ins.r;
+      if (nl && nr) {
+        const ang = typeof window.orientation === 'number' ? window.orientation : (screen.orientation ? screen.orientation.angle : 90);
+        if (ang === 90) nr = 0; else if (ang === -90 || ang === 270) nl = 0;
+      }
+      notchLeft = nl > 0;
+      if (notchLeft && G.state === 'PLAYING') showNotchTip();
+      const dp = Math.max(104, Math.min(vh * 0.36, 170));
+      const bs = dp * 0.62;                       // průměr akčního tlačítka
+      const sideL = nl + dp + 14, sideR = nr + bs + 22;
+      cw = Math.min(vw - sideL - sideR - 8, (vh - 12) * ratio); ch = cw / ratio;
+      cx = sideL + (vw - sideL - sideR - cw) / 2; cy = Math.max(6, (vh - ch) / 2);
       pl.style.setProperty('--dp', dp + 'px');
-      pl.style.left = Math.max(8, (cx - dp) / 2) + 'px'; pl.style.top = (vh - dp - Math.max(14, vh * 0.06)) + 'px';
+      pl.style.left = (nl + Math.max(6, (cx - nl - dp) / 2)) + 'px';
+      pl.style.top = Math.min(vh * 0.56 - dp / 2, vh - ins.b - dp - 8) + 'px';
       pr.style.setProperty('--dp', dp + 'px'); pr.style.setProperty('--bw', dp + 'px');
-      pr.style.left = (cx + cw + Math.max(4, (vw - cx - cw - dp) / 2)) + 'px'; pr.style.top = (vh - dp - Math.max(14, vh * 0.06)) + 'px';
-      pb.style.left = (vw - 54) + 'px'; pb.style.top = '10px';
+      const ax = cx + cw + (vw - nr - cx - cw) / 2;   // střed tlačítka
+      pr.style.left = (ax - dp + bs / 2) + 'px'; pr.style.top = (vh / 2 - dp + bs / 2) + 'px';
+      pb.style.left = (vw - nr - 54) + 'px'; pb.style.top = '10px';
     } else {
       // na výšku: hra nahoře, ovládání pod ní
       cw = vw - 12; ch = cw / ratio;
@@ -2989,6 +3016,23 @@
     cv.style.left = cx + 'px'; cv.style.top = cy + 'px';
     const bn = document.getElementById('banner');
     bn.style.left = (cx + cw * 0.08) + 'px'; bn.style.width = (cw * 0.84) + 'px'; bn.style.top = (cy + ch * 0.36) + 'px';
+  }
+  let safeEl = null, notchLeft = false, notchTipShown = false;
+  // tip se ukáže jednou za spuštění, jen když je výřez na straně kříže
+  function showNotchTip() {
+    if (notchTipShown || !notchLeft) return;
+    notchTipShown = true;
+    setTimeout(() => { if (notchLeft && G.state === 'PLAYING') banner(TXT.notchTip, 4200); }, 2900);
+  }
+  function safeInsets() {
+    if (window.__safeTest) return window.__safeTest;
+    if (!safeEl) {
+      safeEl = document.createElement('div');
+      safeEl.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      document.body.appendChild(safeEl);
+    }
+    const cs = getComputedStyle(safeEl);
+    return { l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0, t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
   }
   window.addEventListener('resize', layout);
   window.addEventListener('orientationchange', () => setTimeout(layout, 200));
@@ -3081,7 +3125,7 @@
   layout();
   show('scr-menu');
   requestAnimationFrame(frame);
-  window.__fire = { G, SP, MX, mus, startFinale, startCredits, callKeeper, callFireman, buyFlowers, DOOR_X, shootArrow, pumpStage, startSprinklers, SPK_F, placeSanta, pressure, buyLichen, BOOTH_F, startGame, tryMove, input, refreshAction, fireCannon, callNurse, extinguish, levelCfg, SLOTS, togglePause, actionPressed };
+  window.__fire = { G, layout, SP, MX, mus, startFinale, startCredits, callKeeper, callFireman, buyFlowers, DOOR_X, shootArrow, pumpStage, startSprinklers, SPK_F, placeSanta, pressure, buyLichen, BOOTH_F, startGame, tryMove, input, refreshAction, fireCannon, callNurse, extinguish, levelCfg, SLOTS, togglePause, actionPressed };
   </script>
   <script>
     // Webová aplikace: ikona na ploše a hraní bez internetu
