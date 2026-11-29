@@ -271,7 +271,7 @@
         <div class="cr-row"><span>Offline Play</span><span>Service Worker</span></div>
         <div class="cr-row"><span>Updates</span><span>Automatic · Over the Air</span></div>
         <div class="cr-row"><span>Release Engineering</span><span>Claude &amp; Jiri Smejc</span></div>
-        <div class="cr-list cr-small">Every update published to GitHub reaches all players automatically.<br>Version 1.7</div>
+        <div class="cr-list cr-small">Every update published to GitHub reaches all players automatically.<br>Version 1.8</div>
 
         <div class="cr-head">— INSPIRED BY —</div>
         <div class="cr-list">GAME &amp; WATCH · MICKEY &amp; DONALD<br><span class="cr-small">© 1982 Nintendo</span></div>
@@ -314,7 +314,7 @@
   //  nápad a testování: George Rescator (Jiri Smejc), program: Claude
   // =====================================================================
   const LANG = 'cs' === 'en' ? 'en' : 'cs';
-  const VERSION = '1.7';
+  const VERSION = '1.8';
   const TXT = {
     cs: {
       sub: 'Santova hasičská brigáda<br>Uhas vánoční nemocnici!',
@@ -2978,7 +2978,10 @@
   // =====================================================================
   //  ROZVRŽENÍ NA OBRAZOVCE (telefon, tablet, počítač)
   // =====================================================================
-  const IS_TOUCH = (matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+  // aplikace pro Android TV se ohlásí v User-Agentu – tam je ovládání ovladačem, ne dotykem
+  const IS_TV = /FireBrigadeTV/i.test(navigator.userAgent);
+  const IS_TOUCH = !IS_TV && ((matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window);
+  if (IS_TV) document.body.classList.add('tv');
   if (IS_TOUCH) document.body.classList.add('touch');
   function layout() {
     const vw = window.innerWidth, vh = window.innerHeight;
@@ -3094,6 +3097,18 @@
   function begin() { auInit(); show(null); startGame(); }
   $('m-start').addEventListener('click', begin);
   $('cr-skip').addEventListener('click', () => finishCredits());
+  // Android TV: tlačítko Zpět a Start na ovladači (volá je aplikace)
+  window.santaBack = () => {
+    const vis = id => !$(id).classList.contains('hidden');
+    if (G.state === 'PLAYING' || G.state === 'PAUSED') { togglePause(); return true; }
+    if (G.state === 'CREDITS') { finishCredits(); return true; }
+    if (vis('scr-help')) { show(helpFrom); return true; }
+    if (vis('scr-rec')) { show('scr-menu'); return true; }
+    if (vis('scr-over')) { G.state = 'MENU'; mxPlay(null); G.cells = null; show('scr-menu'); return true; }
+    if (G.state === 'FINALE' || G.state === 'CLEAR') return true;
+    return false;   // hlavní menu → aplikace se zavře
+  };
+  window.santaStart = () => { if (G.state === 'PLAYING' || G.state === 'PAUSED') togglePause(); };
   $('m-credits').addEventListener('click', () => startCredits(true));
   $('m-help').addEventListener('click', () => { helpFrom = 'scr-menu'; show('scr-help'); });
   $('m-rec').addEventListener('click', () => { renderRec(); show('scr-rec'); });
@@ -3135,7 +3150,7 @@
   </script>
   <script>
     // Webová aplikace: ikona na ploše a hraní bez internetu
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/FireBrigadeTV/i.test(navigator.userAgent)) {
       window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
     }
   </script>

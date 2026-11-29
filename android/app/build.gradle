@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'cz.smejc.firebrigade'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'cz.smejc.firebrigade'
+        minSdk 21
+        targetSdk 35
+        versionCode 108
+        versionName '1.8'
+    }
+
+    // Dvě jazykové verze: cz a en. Dají se nainstalovat obě současně.
+    flavorDimensions 'lang'
+    productFlavors {
+        cz {
+            dimension 'lang'
+        }
+        en {
+            dimension 'lang'
+            applicationIdSuffix '.en'
+        }
+    }
+
+    // Pevný podpisový klíč: každá nová verze APK jde nainstalovat přes starou
+    // (rekordy zůstanou zachované). Klíč je jen pro vlastní instalaci, ne pro Google Play.
+    signingConfigs {
+        shared {
+            storeFile file('fire-brigade.keystore')
+            storePassword 'firebrigade'
+            keyAlias 'firebrigade'
+            keyPassword 'firebrigade'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.shared
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.shared
+        }
+    }
+
+    // hudbu (MP3) nebalit znovu – je už komprimovaná
+    androidResources {
+        noCompress 'mp3'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
