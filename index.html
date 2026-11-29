@@ -186,6 +186,7 @@
       <button type="button" class="btn primary" id="m-start" data-t="start"></button>
       <button type="button" class="btn" id="m-help" data-t="help"></button>
       <button type="button" class="btn" id="m-rec" data-t="records"></button>
+      <button type="button" class="btn" id="m-credits" data-t="credits"></button>
       <button type="button" class="btn" id="m-sound"></button>
       <button type="button" class="btn touchonly" id="m-pad"></button>
       <a class="lang" id="lang-link"></a>
@@ -302,14 +303,14 @@
   //  nápad a testování: George Rescator (Jiri Smejc), program: Claude
   // =====================================================================
   const LANG = 'cs' === 'en' ? 'en' : 'cs';
-  const VERSION = '1.1';
+  const VERSION = '1.2';
   const TXT = {
     cs: {
       sub: 'Santova hasičská brigáda<br>Uhas vánoční nemocnici!',
       start: '▶ HRÁT', help: '❓ Jak hrát', records: '🏆 Rekordy', back: '✔ Zpět',
       paused: 'PAUZA', resume: '▶ Pokračovat', toMenu: '☰ Hlavní menu', again: '↻ Hrát znovu',
       over: 'KONEC HRY', save: 'Uložit', newRecord: 'Nový rekord! Zadej jméno:',
-      soundOn: '🔊 Zvuk: zapnutý', soundOff: '🔇 Zvuk: vypnutý', padCross: '✚ Ovládání: kříž', padArrows: '▲ Ovládání: šipky',
+      credits: '🎬 Titulky', soundOn: '🔊 Zvuk: zapnutý', soundOff: '🔇 Zvuk: vypnutý', padCross: '✚ Ovládání: kříž', padArrows: '▲ Ovládání: šipky',
       langLink: '🇬🇧 English version', langHref: 'en/',
       noRec: 'Zatím žádné rekordy.', lvShort: 'L',
       levelStart: (n, m) => `LEVEL ${n}<br><small>Skřítci mají ${m} sirek. Hasit!</small>`,
@@ -381,7 +382,7 @@
       start: '▶ PLAY', help: '❓ How to play', records: '🏆 High scores', back: '✔ Back',
       paused: 'PAUSED', resume: '▶ Resume', toMenu: '☰ Main menu', again: '↻ Play again',
       over: 'GAME OVER', save: 'Save', newRecord: 'New high score! Enter your name:',
-      soundOn: '🔊 Sound: on', soundOff: '🔇 Sound: off', padCross: '✚ Controls: cross', padArrows: '▲ Controls: arrows',
+      credits: '🎬 Credits', soundOn: '🔊 Sound: on', soundOff: '🔇 Sound: off', padCross: '✚ Controls: cross', padArrows: '▲ Controls: arrows',
       langLink: '🇨🇿 Česká verze', langHref: '../',
       noRec: 'No high scores yet.', lvShort: 'L',
       levelStart: (n, m) => `LEVEL ${n}<br><small>The elves have ${m} matches. Go!</small>`,
@@ -1950,11 +1951,13 @@
     }
   }
   // ---------- titulky ----------
-  let crAnim = null;
-  function startCredits() {
+  let crAnim = null, crFromMenu = false;
+  function startCredits(fromMenu) {
+    crFromMenu = !!fromMenu;
     G.state = 'CREDITS';
-    $('cr-congrats').textContent = TXT.crCongrats; $('cr-saved').textContent = TXT.crSaved;
-    $('cr-score').textContent = TXT.crScore(G.score); $('cr-skip').textContent = TXT.crSkip;
+    $('cr-congrats').textContent = crFromMenu ? '' : TXT.crCongrats; $('cr-saved').textContent = crFromMenu ? '' : TXT.crSaved;
+    $('cr-score').textContent = crFromMenu ? '' : TXT.crScore(G.score); $('cr-skip').textContent = TXT.crSkip;
+    if (crFromMenu) { auInit(); mxPlay(MX.ok ? 'vic' : 'chip'); }
     show('scr-credits');
     const scr = $('scr-credits'), roll = $('cr-roll');
     const vh = scr.clientHeight, rh = roll.scrollHeight;
@@ -1966,6 +1969,7 @@
   function finishCredits() {
     if (G.state !== 'CREDITS') return;
     if (crAnim) { crAnim.onfinish = null; crAnim.cancel(); crAnim = null; }
+    if (crFromMenu) { crFromMenu = false; G.state = 'MENU'; mxPlay(null); show('scr-menu'); return; }
     G.state = 'OVER';
     showOver(true);
   }
@@ -3040,6 +3044,7 @@
   function begin() { auInit(); show(null); startGame(); }
   $('m-start').addEventListener('click', begin);
   $('cr-skip').addEventListener('click', () => finishCredits());
+  $('m-credits').addEventListener('click', () => startCredits(true));
   $('m-help').addEventListener('click', () => { helpFrom = 'scr-menu'; show('scr-help'); });
   $('m-rec').addEventListener('click', () => { renderRec(); show('scr-rec'); });
   $('m-sound').addEventListener('click', () => { auInit(); setSound(!AU.on); });
