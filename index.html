@@ -271,7 +271,7 @@
         <div class="cr-row"><span>Offline Play</span><span>Service Worker</span></div>
         <div class="cr-row"><span>Updates</span><span>Automatic · Over the Air</span></div>
         <div class="cr-row"><span>Release Engineering</span><span>Claude &amp; Jiri Smejc</span></div>
-        <div class="cr-list cr-small">Every update published to GitHub reaches all players automatically.<br>Version 1.8</div>
+        <div class="cr-list cr-small">Every update published to GitHub reaches all players automatically.<br>Version 1.9</div>
 
         <div class="cr-head">— INSPIRED BY —</div>
         <div class="cr-list">GAME &amp; WATCH · MICKEY &amp; DONALD<br><span class="cr-small">© 1982 Nintendo</span></div>
@@ -314,7 +314,7 @@
   //  nápad a testování: George Rescator (Jiri Smejc), program: Claude
   // =====================================================================
   const LANG = 'cs' === 'en' ? 'en' : 'cs';
-  const VERSION = '1.8';
+  const VERSION = '1.9';
   const TXT = {
     cs: {
       sub: 'Santova hasičská brigáda<br>Uhas vánoční nemocnici!',
@@ -385,7 +385,7 @@
         <li>Od 5. levelu chodí i <b>lučištníci</b> ve fialových kápích. Jsou pomalejší, ale zastaví se před nemocnicí a vystřelí <b>zápalný šíp</b> do kteréhokoli okna od 3. patra výš. Zasype je i dělo.</li>
         <li>Zdraví pacientů se mezi levely <b>neobnovuje</b> – vrátit ho na 100 % umí jen sestra.</li>
         <li>Hra má <b>20 levelů</b>. Kdo dohraje 20. level, zachránil všechny pacienty.</li>
-        <li>Level skončí, když skřítkům dojdou <b>sirky</b> a šípy a nic nehoří.</li>
+        <li>Level skončí, když skřítkům dojdou <b>sirky</b> a šípy a nic nehoří. Jakmile skřítci odejdou, oheň se už nešíří do dalších pater – zbývající požáry stačí dohasit.</li>
         <li>Klávesy: šipky/WASD pohyb · mezerník akce · P pauza · M zvuk.</li>
         <li>Telefon: vlevo kříž, vpravo 💦. V pauze si můžeš kříž přepnout na rozdělené šipky.</li></ul>`
     },
@@ -458,7 +458,7 @@
         <li>From level 5, <b>archers</b> in purple hoods join in. They are slower, but they stop in front of the hospital and shoot a <b>fire arrow</b> into any window from the 3rd floor up. The cannon buries them too.</li>
         <li>The patients' health is <b>not restored</b> between levels – only the nurse can bring it back to 100 %.</li>
         <li>The game has <b>20 levels</b>. Finish level 20 and you have saved all the patients.</li>
-        <li>A level ends when the elves run out of <b>matches</b> and arrows and nothing is burning.</li>
+        <li>A level ends when the elves run out of <b>matches</b> and arrows and nothing is burning. Once the elves are gone, fire no longer spreads to other floors – just put out what is left.</li>
         <li>Keys: arrows/WASD move · space action · P pause · M sound.</li>
         <li>Phone: cross on the left, 💦 on the right. In the pause menu you can switch the cross to separate arrows.</li></ul>`
     }
@@ -1512,8 +1512,14 @@
     if (cell.heat > 0) { cell.heat = Math.min(100, cell.heat + 25); return; }
     cell.heat = h || 18; cell.spr = 0; cell.max = fireLevel(cell.heat);
   }
+  // konec levelu: skřítkům došly sirky i šípy a žádný už není na cestě – oheň se pak nešíří
+  // (jinak by se dal jeden požár nechat hořet a donekonečna hasit rozšířené ohně kvůli dárkům)
+  function elvesDone() {
+    return G.matches <= 0 && !(G.elves || []).some(e => e.kind === 'fire' || e.kind === 'arch') && !(G.archPlan || []).length && !(G.arrows || []).length;
+  }
   function fireUpdate(dt) {
     const s = G.santa;
+    const noSpread = elvesDone();
     for (let f = 0; f < FLOORS; f++) for (let c = 0; c < COLS; c++) {
       const cell = G.cells[f][c];
       if (cell.heat <= 0) continue;
@@ -1526,7 +1532,7 @@
         cell.max = Math.max(cell.max, after);
         if (cell.heat >= 100) {
           cell.spr += dt;
-          if (cell.spr >= cfg.spread && f < FLOORS - 1) {
+          if (cell.spr >= cfg.spread && f < FLOORS - 1 && !noSpread) {
             cell.spr = 0;
             if (G.cells[f + 1][c].heat <= 0) { ignite(f + 1, c, 20); SFX.spread(); }
           }
@@ -1873,8 +1879,7 @@
   // =====================================================================
   function levelCheck(dt) {
     if (G.state === 'PLAYING') {
-      const fireElves = G.elves.some(e => e.kind === 'fire' || e.kind === 'arch');
-      if (G.matches <= 0 && !fireElves && !G.archPlan.length && !G.arrows.length && burningCount() === 0) {
+      if (elvesDone() && burningCount() === 0) {
         G.state = 'CLEAR'; G.clearT = 0;
         const bonus = Math.round(G.health) * 10 + G.level * 500;
         G.score += bonus;
@@ -2103,7 +2108,7 @@
         if (hh > 4 && (i + Math.floor(t * 10)) % 7 === 0) R(px, base - hh - 3 - (t * 30 + i * 5) % 6, 1, 1, '#ffd23f');
       }
       if (lv === 3) { R(x - 3, y - 7, w + 6, 4, '#ff7a1a'); R(x + 4, y - 11, 6, 4, '#ffd23f'); R(x + 24, y - 11, 6, 4, '#ffd23f'); R(x + 14, y - 13, 5, 6, '#ff7a1a'); }
-      if (cell.heat >= 100 && f < FLOORS - 1 && cell.spr / cfg.spread > 0.6 && Math.floor(t * 8) % 2) R(x - 3, y - 9, w + 6, 2, '#ffffff');
+      if (cell.heat >= 100 && f < FLOORS - 1 && !elvesDone() && cell.spr / cfg.spread > 0.6 && Math.floor(t * 8) % 2) R(x - 3, y - 9, w + 6, 2, '#ffffff');
     }
   }
   // hadice: tlustá, oranžová, s bublinkami podle toku vody
@@ -3146,7 +3151,7 @@
   layout();
   show('scr-menu');
   requestAnimationFrame(frame);
-  window.__fire = { G, layout, SP, MX, mus, startFinale, startCredits, callKeeper, callFireman, buyFlowers, DOOR_X, shootArrow, pumpStage, startSprinklers, SPK_F, placeSanta, pressure, buyLichen, BOOTH_F, startGame, tryMove, input, refreshAction, fireCannon, callNurse, extinguish, levelCfg, SLOTS, togglePause, actionPressed };
+  window.__fire = { G, elvesDone, layout, SP, MX, mus, startFinale, startCredits, callKeeper, callFireman, buyFlowers, DOOR_X, shootArrow, pumpStage, startSprinklers, SPK_F, placeSanta, pressure, buyLichen, BOOTH_F, startGame, tryMove, input, refreshAction, fireCannon, callNurse, extinguish, levelCfg, SLOTS, togglePause, actionPressed };
   </script>
   <script>
     // Webová aplikace: ikona na ploše a hraní bez internetu
